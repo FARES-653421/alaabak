@@ -101,8 +101,8 @@ export function details(g, pc) {
     stores: storesOf(g.websites, pc), url: /^https:\/\/www\.igdb\.com\//.test(g.url ?? '') ? g.url : 'https://www.igdb.com/',
   };
 }
-export function toRelease(g) {
-  if (!g.name || !g.first_release_date || SKIP_TYPES.has(g.game_type) || g.themes?.includes(ADULT)) return null;
+export function toRelease(g, _i, bundle) {
+  if (!g.name || !g.first_release_date || (SKIP_TYPES.has(g.game_type) && !(bundle === true && g.game_type === 3)) || g.themes?.includes(ADULT)) return null;
   // تاريخ الكمبيوتر الفعلي هو اللي يقرر، مو وجوده في القائمة
   const pcAt = watched(g.url) ? Math.min(...(g.release_dates ?? []).filter((d) => d.platform === 6 && d.date * 1000 <= Date.now()).map((d) => d.date)) : g.first_release_date, pc = Number.isFinite(pcAt);
   return { ...details(g, pc), at: (pc ? pcAt : g.first_release_date) * 1000, pc: Number(pc), hypes: g.hypes ?? 0 };
@@ -167,6 +167,8 @@ async function doSync(full) {
 }
 // ألعاب أقدم ومعروفة، عشان البحث يلقاها في النسخ اللي ما فيها مفاتيح
 export async function syncPopular(minRatings = 12) {
+  // مجموعات تنباع لحالها وما لها أجزاء منفصلة على الكمبيوتر
+  try { const list = (await query(`fields ${FIELDS}; where name ~ "Uncharted: Legacy of Thieves"* & platforms = (6); limit 5;`)).map((g) => toRelease(g, 0, true)).filter((g) => g?.stores.length); console.log('مجموعات:', list.map((g) => `${g.title} ${g.stores.map((x) => x.name)}`).join(' | ')); tx(() => list.forEach(save)); } catch (e) { console.error('المجموعات:', e.message); }
   for (let page = 0; page < MAX_PAGES; page++) {
     const rows = await query(`fields ${FIELDS}; where platforms = (6) & version_parent = null & total_rating_count > ${minRatings}; sort id asc; limit ${PAGE}; offset ${page * PAGE};`);
     tx(() => rows.map(toRelease).filter(Boolean).forEach(save));
