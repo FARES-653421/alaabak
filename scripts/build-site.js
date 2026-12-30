@@ -30,6 +30,11 @@ fs.copyFileSync(path.join(ROOT, 'public/js/lib.js'), path.join(out, 'lib.js'));
 // الخطوط بروابط نسبية، لأن الموقع ممكن يكون داخل مجلد
 const css = path.join(out, 'css/app.css'); fs.writeFileSync(css, fs.readFileSync(css, 'utf8').replaceAll('url(/fonts/', 'url(../fonts/'));
 
+// رقم في روابط الملفات يتغيّر مع كل تعديل، عشان المتصفح ما يعرض الشكل القديم من ذاكرته
+const text = (f) => fs.readFileSync(path.join(out, f), 'utf8'), stamp = crypto.createHash('sha256').update(['css/app.css', 'site.css', 'site.js', 'lib.js'].map(text).join()).digest('hex').slice(0, 8);
+fs.writeFileSync(path.join(out, 'site.js'), text('site.js').replace("'./lib.js'", `'./lib.js?v=${stamp}'`));
+fs.writeFileSync(path.join(out, 'index.html'), text('index.html').replace(/(css\/app\.css|site\.css|site\.js)"/g, `$1?v=${stamp}"`));
+
 // قائمة البرنامج: أجزاء حسب رقم اللعبة. القديم ما يتغيّر تقريبًا، فالبرنامج ينزّل الأجزاء الجديدة فقط
 const sum = (t) => crypto.createHash('sha256').update(t).digest('hex').slice(0, 16), parts = {}, hashes = {};
 const calm = (n) => (n < 10 ? n : Number(n.toPrecision(1))); // عدد المترقبين يتغيّر كل ساعة، فنقرّبه
