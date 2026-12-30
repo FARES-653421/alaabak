@@ -66,5 +66,5 @@ if (process.argv[2] === 'prepare') {
   put(`${out}/catalog/version.json`, { ...version, ar: share(ar, 'ar'), specs: share(specs, 'specs') });
   console.log(`نشرنا ${Object.keys(ar).length} وصف عربي و${Object.keys(specs).length} مواصفات`);
 }
-fs.rmSync(process.env.DATA_DIR, { recursive: true, force: true });
+try { fs.rmSync(process.env.DATA_DIR, { recursive: true, force: true }); } catch { /* ويندوز: القاعدة مفتوحة */ }
 process.exit(0);
