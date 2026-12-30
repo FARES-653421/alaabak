@@ -11,7 +11,7 @@ const { app } = await import('../server/app.js');
 const { seed } = await import('../server/seed.js');
 let server, base;
 before(async () => { await seed(); server = app.listen(0); await new Promise((r) => server.once('listening', r)); base = `http://localhost:${server.address().port}`; });
-after(() => { server.close(); fs.rmSync(dir, { recursive: true, force: true }); });
+after(() => { server.close(); (() => { try { fs.rmSync(dir, { recursive: true, force: true }); } catch { /* ويندوز: القاعدة مفتوحة */ } })(); });
 
 function client() {
   let cookie = '';

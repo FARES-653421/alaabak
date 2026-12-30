@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sec-')); process.env.DATA_DIR = dir;
 const { app } = await import('../server/app.js'), server = app.listen(0); await new Promise((r) => server.once('listening', r));
-const base = `http://localhost:${server.address().port}`; after(() => { server.close(); fs.rmSync(dir, { recursive: true, force: true }); });
+const base = `http://localhost:${server.address().port}`; after(() => { server.close(); (() => { try { fs.rmSync(dir, { recursive: true, force: true }); } catch { /* ويندوز: القاعدة مفتوحة */ } })(); });
 const post = (u, body, h) => fetch(`${base}/api${u}`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...h }, body: JSON.stringify(body) });
 test('الحماية: الترويسات والتخمين والطلبات الغريبة', async () => {
   const r = await fetch(base); assert.match(r.headers.get('content-security-policy'), /default-src 'self'/); assert.match(r.headers.get('permissions-policy'), /camera=\(\)/);

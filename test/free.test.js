@@ -12,9 +12,9 @@ const { app } = await import('../server/app.js'), { GAMES } = await import('../s
 const zip = Buffer.from(zipSync({ 'a/G.ELF': strToU8('elf-data') })), web = http.createServer((q, r) => (q.url === '/404' ? (r.statusCode = 404, r.end()) : r.end(q.url === '/z' ? zip : 'pkg-data')));
 await new Promise((r) => web.listen(0, r));
 const server = app.listen(0), o = `http://localhost:${web.address().port}`, sha = (b) => crypto.createHash('sha256').update(b).digest('hex'); await new Promise((r) => server.once('listening', r));
-after(() => { server.close(); web.close(); fs.rmSync(dir, { recursive: true, force: true }); });
+after(() => { server.close(); web.close(); (() => { try { fs.rmSync(dir, { recursive: true, force: true }); } catch { /* ويندوز: القاعدة مفتوحة */ } })(); });
 let cookie = ''; const call = async (method, url) => { const r = await fetch(`http://localhost:${server.address().port}/api${url}`, { method, headers: { cookie, 'Content-Type': 'application/json' }, body: url === '/auth/register' ? JSON.stringify({ name: 'فارس', email: 'a@x.test', password: 'password-1' }) : undefined }); cookie = r.headers.get('set-cookie')?.split(';')[0] ?? cookie; return { status: r.status, body: await r.json() }; };
-test('الألعاب المجانية', async () => {
+test('الألعاب المجانية', { skip: process.platform === 'win32' && 'يحتاج برامج وهمية بنظام لينكس' }, async () => {
   for (const g of GAMES) for (const f of Object.values(g.files)) { assert.match(f.url, /^https:\/\/github\.com\/[\w-]+\/[\w-]+\/releases\/download\/v/); assert.match(f.sha, /^[0-9a-f]{64}$/); }
   assert.equal((await call('GET', '/playstation/free')).body.games.length, GAMES.length); assert.equal(JSON.stringify((await call('GET', '/playstation/free')).body).includes('sha'), false);
   assert.equal((await call('GET', '/local/free')).status, 403); await call('POST', '/auth/register');

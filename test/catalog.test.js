@@ -11,7 +11,7 @@ await new Promise((r) => web.listen(0, r));
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'alaabak-')), KEY = 'k'.repeat(64);
 Object.assign(process.env, { DATA_DIR: dir, ALAABAK_DESKTOP: '1', ALAABAK_DESKTOP_KEY: KEY, CATALOG_URL: `http://localhost:${web.address().port}/c/` });
 const { app } = await import('../server/app.js'); const { seed } = await import('../server/seed.js'); const { sync } = await import('../server/market.js');
-after(() => { web.close(); server.close(); fs.rmSync(dir, { recursive: true, force: true }); });
+after(() => { web.close(); server.close(); (() => { try { fs.rmSync(dir, { recursive: true, force: true }); } catch { /* ويندوز: القاعدة مفتوحة */ } })(); });
 assert.equal(await seed(), null);
 const server = app.listen(0); await new Promise((r) => server.once('listening', r));
 const get = (u, key) => fetch(`http://localhost:${server.address().port}/api${u}`, { headers: key ? { 'x-alaabak-key': key } : {} }).then((r) => r.json());

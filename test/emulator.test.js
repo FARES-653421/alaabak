@@ -7,10 +7,10 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'emu-')), D = path.join(dir, '
 Object.assign(process.env, { DATA_DIR: dir, DISCS_DIR: D });
 const { app } = await import('../server/app.js'), { db } = await import('../server/db.js'), { plain, sfoTitle } = await import('../server/emulator.js');
 const server = app.listen(0); await new Promise((r) => server.once('listening', r));
-after(() => { server.close(); fs.rmSync(dir, { recursive: true, force: true }); });
+after(() => { server.close(); (() => { try { fs.rmSync(dir, { recursive: true, force: true }); } catch { /* ويندوز: القاعدة مفتوحة */ } })(); });
 let cookie = '';
 const call = async (method, url, body, h = {}) => { const r = await fetch(`http://localhost:${server.address().port}/api${url}`, { method, headers: { cookie, 'Content-Type': 'application/json', ...h }, body: body && JSON.stringify(body) }); cookie = r.headers.get('set-cookie')?.split(';')[0] ?? cookie; return { status: r.status, body: await r.json() }; };
-test('المحاكي يشغّل أقراص صاحب الجهاز بس', async () => {
+test('المحاكي يشغّل أقراص صاحب الجهاز بس', { skip: process.platform === 'win32' && 'يحتاج برامج وهمية بنظام لينكس' }, async () => {
   assert.equal(plain('Final Fantasy VII (USA) (Disc 1)'), plain('Final Fantasy 7')); assert.equal(plain('The Legend of Dragoon'), 'legend of dragoon');
   assert.equal((await call('GET', '/local/emulator/1')).status, 403, 'لازم دخول');
   await call('POST', '/auth/register', { name: 'فارس', email: 'a@x.test', password: 'password-1' });
@@ -30,7 +30,7 @@ test('المحاكي يشغّل أقراص صاحب الجهاز بس', async ()
   assert.equal((await call('GET', '/local/emulator/4')).status, 404); assert.equal((await call('POST', '/local/emulator/1/game/1/play', undefined, { origin: 'https://evil.test' })).status, 403);
 });
 
-test('بلايستيشن 3: مجلد اللعبة وملف ISO', async () => {
+test('بلايستيشن 3: مجلد اللعبة وملف ISO', { skip: process.platform === 'win32' && 'يحتاج برامج وهمية بنظام لينكس' }, async () => {
   const sfo = (t) => { const v = Buffer.from(`${t}\0`), b = Buffer.alloc(44); b.write('\0PSF', 0, 'latin1'); b.writeUInt32LE(36, 8); b.writeUInt32LE(44, 12); b.writeUInt32LE(1, 16); b.writeUInt32LE(v.length, 24); b.writeUInt32LE(0, 32); b.write('TITLE\0', 36); return Buffer.concat([b, v]); };
   assert.equal(sfoTitle(sfo('Ninja Gaiden™ Σ')), 'Ninja Gaiden  Σ'); assert.equal(sfoTitle(Buffer.from('x')), null); assert.equal(sfoTitle(sfo('x').subarray(0, 30)), null);
   for (const [id, t] of [[31, 'The Last of Us'], [32, 'Demo Game']]) { db.prepare("INSERT INTO retro VALUES (?,?,'','','[]',NULL,'[]','[]',0,'u','x',0,NULL)").run(id, t); db.prepare('INSERT INTO retro_on VALUES (3,?,NULL)').run(id); }

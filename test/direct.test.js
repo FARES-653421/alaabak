@@ -15,10 +15,10 @@ fs.writeFileSync(path.join(steam, 'appcache/packageinfo.vdf'), Buffer.concat([u(
 fs.writeFileSync(L, `#!/bin/sh\necho "$1" >> "${dir}/log"\ncase "$1" in -shutdown) [ -f "${dir}/stuck" ] || rm -f "${L}.on";; -silent) touch "${L}.on"; ls "${two}/steamapps" >> "${dir}/log";; esac\n`); fs.chmodSync(L, 0o755); fs.writeFileSync(`${L}.on`, '');
 Object.assign(process.env, { DATA_DIR: path.join(dir, 'data'), ADMIN_EMAIL: 'admin@x.test', ADMIN_PASSWORD: 'admin-test-pass', STEAM_DIR: steam, STEAM_LAUNCHER: L });
 const { app: web } = await import('../server/app.js'); const { seed } = await import('../server/seed.js'); await seed();
-const server = web.listen(0); await new Promise((r) => server.once('listening', r)); after(() => { server.close(); fs.rmSync(dir, { recursive: true, force: true }); });
+const server = web.listen(0); await new Promise((r) => server.once('listening', r)); after(() => { server.close(); (() => { try { fs.rmSync(dir, { recursive: true, force: true }); } catch { /* ويندوز: القاعدة مفتوحة */ } })(); });
 let cookie = ''; const call = async (m, p, b) => { const r = await fetch(`http://localhost:${server.address().port}/api${p}`, { method: m, headers: { cookie, 'Content-Type': 'application/json' }, body: b && JSON.stringify(b) }); if (r.headers.get('set-cookie')) cookie = r.headers.get('set-cookie').split(';')[0]; return { status: r.status, body: await r.json() }; };
 const log = async () => { await new Promise((r) => setTimeout(r, 250)); return fs.existsSync(`${dir}/log`) ? fs.readFileSync(`${dir}/log`, 'utf8').trim().split('\n') : []; };
-test('التنزيل المباشر', async () => {
+test('التنزيل المباشر', { skip: process.platform === 'win32' && 'يحتاج برامج وهمية بنظام لينكس' }, async () => {
   await call('POST', '/auth/login', { email: 'admin@x.test', password: 'admin-test-pass' });
   assert.equal((await call('GET', '/local/install/10')).body.direct, true); assert.equal((await call('GET', '/local/install/20')).body.direct, false);
   for (const [id, library, status] of [['10', '/etc', 400], ['20', two, 409], ['30', two, 409], ['40', two, 404]]) assert.equal((await call('POST', `/local/install/${id}`, { library })).status, status, id);
@@ -34,7 +34,7 @@ test('التنزيل المباشر', async () => {
   assert.equal((await call('POST', '/local/install/50', { library: two })).status, 500); assert.equal(fs.readFileSync(path.join(two, 'steamapps/appmanifest_50.acf'), 'utf8'), '');
   assert.deepEqual((await log()).filter((x) => x.startsWith('-')), ['-shutdown', '-silent'], 'لو فشل نرجّع Steam');
 });
-test('حذف التنزيل', async () => {
+test('حذف التنزيل', { skip: process.platform === 'win32' && 'يحتاج برامج وهمية بنظام لينكس' }, async () => {
   const apps = path.join(two, 'steamapps'), put = (f) => { fs.mkdirSync(path.dirname(path.join(apps, f)), { recursive: true }); fs.writeFileSync(path.join(apps, f), 'x'); };
   put('downloading/10/a.bin'); put('downloading/state_10_11.patch'); put('downloading/99/keep.bin'); fs.mkdirSync(path.join(apps, 'common/My Game'), { recursive: true });
   fs.writeFileSync(path.join(apps, 'appmanifest_60.acf'), '"AppState"\n{\n"name" "Installed"\n"StateFlags" "4"\n}'); put('common/Installed/game.exe'); fs.writeFileSync(`${dir}/log`, '');

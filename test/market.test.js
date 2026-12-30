@@ -28,7 +28,7 @@ const { sync, storesOf } = await import('../server/market.js');
 let server, base, cookie = '';
 const call = async (method, url, body, c = cookie) => { const r = await fetch(base + url, { method, headers: { cookie: c, 'Content-Type': 'application/json' }, body: body && JSON.stringify(body) }); if (r.headers.get('set-cookie')) cookie = r.headers.get('set-cookie').split(';')[0]; return { status: r.status, body: await r.json() }; };
 before(async () => { await seed(); server = app.listen(0); await new Promise((r) => server.once('listening', r)); base = `http://localhost:${server.address().port}/api`; });
-after(() => { server.close(); fake.close(); fs.rmSync(dir, { recursive: true, force: true }); });
+after(() => { server.close(); fake.close(); (() => { try { fs.rmSync(dir, { recursive: true, force: true }); } catch { /* ويندوز: القاعدة مفتوحة */ } })(); });
 
 test('روابط المتاجر', () => {
   assert.deepEqual(storesOf([{ url: 'https://store.steampowered.com/app/10/x' }, { url: 'https://www.epicgames.com/store/p/x' }, { url: 'https://evilsteampowered.com/app/1' }, { url: 'javascript:alert(1)' }, { url: 'https://steampowered.com/' }]).map((s) => [s.name, s.app]), [['Steam', '10'], ['Epic Games', undefined]]);

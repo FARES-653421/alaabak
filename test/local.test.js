@@ -16,8 +16,8 @@ const { app } = await import('../server/app.js'); const { seed } = await import(
 let server, base; const jar = {};
 const call = async (who, method, url, body, headers = {}) => { const r = await fetch(base + url, { method, headers: { cookie: jar[who] ?? '', 'Content-Type': 'application/json', ...headers }, body: body && JSON.stringify(body) }); const c = r.headers.get('set-cookie'); if (c) jar[who] = c.split(';')[0]; const t = await r.text(); let j; try { j = JSON.parse(t); } catch { j = t; } return { status: r.status, body: j }; };
 before(async () => { await seed(); server = app.listen(0); await new Promise((r) => server.once('listening', r)); base = `http://localhost:${server.address().port}/api`; });
-after(() => { server.close(); fs.rmSync(dir, { recursive: true, force: true }); });
-test('ألعاب الجهاز', async () => {
+after(() => { server.close(); (() => { try { fs.rmSync(dir, { recursive: true, force: true }); } catch { /* ويندوز: القاعدة مفتوحة */ } })(); });
+test('ألعاب الجهاز', { skip: process.platform === 'win32' && 'يحتاج برامج وهمية بنظام لينكس' }, async () => {
   await call('user', 'POST', '/auth/register', { name: 'سارة', email: 's@x.test', password: 'password-1' });
   await call('admin', 'POST', '/auth/login', { email: 'admin@x.test', password: 'admin-test-pass' });
   for (const who of ['guest']) { assert.equal((await call(who, 'GET', '/local/games')).status, 403); assert.equal((await call(who, 'POST', '/local/launch/10')).status, 403); }

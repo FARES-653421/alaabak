@@ -15,7 +15,7 @@ const o = `http://localhost:${web.address().port}`, dir = fs.mkdtempSync(path.jo
 Object.assign(process.env, { DATA_DIR: dir, TWITCH_CLIENT_ID: 'a', TWITCH_CLIENT_SECRET: 'b', IGDB_TOKEN_URL: `${o}/token`, IGDB_API_URL: o });
 const { app } = await import('../server/app.js'), { syncRetro, exportRetro, cleanRetro } = await import('../server/retro.js');
 const server = app.listen(0); await new Promise((r) => server.once('listening', r));
-after(() => { web.close(); server.close(); fs.rmSync(dir, { recursive: true, force: true }); });
+after(() => { web.close(); server.close(); (() => { try { fs.rmSync(dir, { recursive: true, force: true }); } catch { /* ويندوز: القاعدة مفتوحة */ } })(); });
 const get = async (u) => { const r = await fetch(`http://localhost:${server.address().port}/api${u}`); return { status: r.status, ...(await r.json()) }; };
 test('قوائم بلايستيشن: كل جهاز لحاله', async () => {
   await syncRetro(); assert.equal(await syncRetro(), 0, 'مرة في الأسبوع');
