@@ -1,0 +1,34 @@
+import test, { after } from 'node:test';
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+const day = (y) => Date.UTC(y, 0, 1) / 1000, mk = (id, o) => ({ id, name: `Old ${id}`, game_type: 0, platforms: [8], genres: [{ name: 'Puzzle' }], cover: { image_id: `co${id}` }, total_rating_count: 1, ...o });
+const games = [mk(1, { websites: [{ url: 'https://store.steampowered.com/app/43' }], name: 'Tekken 3', platforms: [7], release_dates: [{ platform: 7, date: day(1998) }], total_rating_count: 50 }), mk(2, { name: 'Shared', platforms: [7, 8, 6], release_dates: [{ platform: 7, date: day(1999) }, { platform: 8, date: day(2001) }], genres: [{ name: 'Racing' }], websites: [{ url: 'https://www.gog.com/game/s' }, { url: 'https://store.steampowered.com/app/42/s' }] }),
+  mk(3, { platforms: [9], game_type: 3, remakes: [{ name: 'Console Only', platforms: [167], websites: [{ url: 'https://store.steampowered.com/app/1' }] }, { name: 'Old 3 Part I', platforms: [6, 167], websites: [{ url: 'https://store.steampowered.com/app/888' }] }] }), mk(4, { platforms: [9], game_type: 1 }), mk(5, { platforms: [9], themes: [42] }), ...Array.from({ length: 600 }, (_, i) => mk(100 + i))];
+let down = false;
+const web = http.createServer(async (q, r) => { let b = ''; for await (const c of q) b += c; if (q.url === '/token') return r.end('{"access_token":"t","expires_in":9999}');
+  const p = Number(b.match(/platforms = \((\d+)\)/)[1]), off = Number(b.match(/offset (\d+)/)[1]); if (down) { r.statusCode = 400; return r.end('[]'); } r.end(JSON.stringify(games.filter((g) => g.platforms.includes(p)).slice(off, off + 500))); });
+await new Promise((r) => web.listen(0, r));
+const o = `http://localhost:${web.address().port}`, dir = fs.mkdtempSync(path.join(os.tmpdir(), 'retro-'));
+Object.assign(process.env, { DATA_DIR: dir, TWITCH_CLIENT_ID: 'a', TWITCH_CLIENT_SECRET: 'b', IGDB_TOKEN_URL: `${o}/token`, IGDB_API_URL: o });
+const { app } = await import('../server/app.js'), { syncRetro, exportRetro, cleanRetro } = await import('../server/retro.js');
+const server = app.listen(0); await new Promise((r) => server.once('listening', r));
+after(() => { web.close(); server.close(); fs.rmSync(dir, { recursive: true, force: true }); });
+const get = async (u) => { const r = await fetch(`http://localhost:${server.address().port}/api${u}`); return { status: r.status, ...(await r.json()) }; };
+test('قوائم بلايستيشن: كل جهاز لحاله', async () => {
+  await syncRetro(); assert.equal(await syncRetro(), 0, 'مرة في الأسبوع');
+  assert.deepEqual((await get('/playstation')).counts, { 1: 2, 2: 601, 3: 1 });
+  let l = await get('/playstation/1'); assert.deepEqual(l.games.map((g) => g.title), ['Tekken 3', 'Shared']); assert.equal(new Date(l.games[0].at).getUTCFullYear(), 1998);
+  l = await get('/playstation/2?genre=' + encodeURIComponent('سباق')); assert.equal(l.total, 1); assert.equal(new Date(l.games[0].at).getUTCFullYear(), 2001, 'تاريخ الجهاز نفسه');
+  l = await get('/playstation/2?page=16'); assert.equal(l.games.length, 25); assert.equal(l.more, false);
+  assert.equal((await get('/playstation/1?q=tek')).total, 1); assert.equal((await get('/playstation/1?q=%25')).total, 0); assert.equal((await get('/playstation/2?sort=name&page=0')).status, 200);
+  assert.deepEqual((await get('/playstation?q=shared')).games[0].devices, [1, 2]);
+  l = await get('/playstation/1?only=pc'); assert.equal(l.total, 1); assert.equal(l.games[0].get.app, '42'); assert.equal((await get('/playstation/1')).games[0].get, null, 'ما لها نسخة كمبيوتر');
+  l = await get('/playstation/3?only=pc'); assert.equal(l.total, 1); assert.equal(l.games[0].alt, 'Old 3 Part I'); assert.equal(l.games[0].get.app, '888');
+  const x = exportRetro().find((r) => r.id === 3); assert.equal(cleanRetro(x).alt.get.app, '888'); assert.equal(cleanRetro({ ...x, alt: { title: 'x', get: { url: 'https://evil.test/' } } }).alt, null);
+  const g = await get('/playstation/game/2'); assert.equal(g.game.pc, true); assert.equal(g.on.length, 2);
+  for (const u of ['/playstation/4', '/playstation/game/4', '/playstation/game/5', '/playstation/constructor']) assert.equal((await get(u)).status, 404, u);
+  assert.deepEqual(cleanRetro(exportRetro()[0]).on, { 1: day(1998) * 1000 }); assert.equal(cleanRetro({ id: 1, title: 'x', on: {} }), null); assert.equal(cleanRetro(null), null);
+});

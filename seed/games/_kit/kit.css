@@ -1,0 +1,4 @@
+@font-face{font-family:Lalezar;src:url(lalezar-arabic-400-normal.woff2);unicode-range:U+0600-06FF,U+0750-077F,U+FB50-FDFF,U+FE70-FEFF}
+@font-face{font-family:Lalezar;src:url(lalezar-latin-400-normal.woff2);unicode-range:U+0000-00FF}
+html,body{margin:0;height:100%;background:#120C26;overflow:hidden}
+canvas{display:block;position:absolute;inset:0;margin:auto;touch-action:none;outline:none}

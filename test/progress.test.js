@@ -1,0 +1,25 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { measure } from '../server/steam-progress.js';
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'prog-')), dl = path.join(dir, 'steamapps/downloading'), log = path.join(dir, 'logs/content_log.txt');
+fs.mkdirSync(dl, { recursive: true }); fs.mkdirSync(path.dirname(log));
+const chunks = (depot, n) => fs.writeFileSync(path.join(dl, `state_9_${depot}.patch`), Buffer.alloc(24 * (n + 1))), say = (...l) => fs.appendFileSync(log, l.map((x) => `[2026-12-30 11:00:00] ${x}\n`).join(''));
+const g = { id: '9', lib: dir, size: 3000, stage: 0, done: 0 }, depots = { 91: 1000, 92: 2000 };
+test('حساب التقدم من القطع', () => {
+  assert.equal(measure(dir, g, depots).live, false, 'ما بدأ');
+  say('AppID 9 state changed : Update Required,Update Running,', 'AppID 9 update started : download 0/3000, store 0/0', 'Downloading 100 chunks for depot 91 (5)', 'Downloading 777 chunks for depot 55 (1)');
+  chunks(91, 50); let m = measure(dir, g, depots); assert.equal(m.done, 500); assert.equal(m.running, true);
+  chunks(91, 80); assert.equal(measure(dir, g, depots).done, 800);
+  say('AppID 9 state changed : Update Required,Update Started, (Suspended)'); assert.equal(measure(dir, g, depots).running, false);
+  say('AppID 9 state changed : Update Running,', 'AppID 9 update started : download 800/3000,', 'Downloading 20 chunks for depot 91 (5)'); chunks(91, 90);
+  assert.equal(measure(dir, g, depots).done, 900, 'بعد الاستكمال نحسب من المجموع الأصلي مو الباقي');
+  say('Downloading 200 chunks for depot 92 (6)'); fs.rmSync(path.join(dl, 'state_9_91.patch')); chunks(92, 100);
+  assert.equal(measure(dir, g, depots).done, 2000, 'الجزء الأول خلص والثاني نصه');
+  assert.equal(measure(dir, { ...g, done: 2500 }, depots).done, 2500, 'ما نرجع ورا رقم Steam');
+  chunks(92, 9999); assert.equal(measure(dir, g, depots).done, 3000, 'ما نتعدى الحجم');
+  say('AppID 9 finished uninstall (No Error)'); fs.rmSync(path.join(dl, 'state_9_92.patch')); assert.equal(measure(dir, g, depots).done, 0, 'حذف ثم تنزيل من جديد');
+  fs.writeFileSync(log, ''); assert.equal(measure(dir, g, depots).live, false, 'سجل جديد'); fs.rmSync(dir, { recursive: true });
+});

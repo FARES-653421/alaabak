@@ -1,0 +1,69 @@
+import { $, html, paths, img, cover, release, tape, date, number, device, load, wirePad } from './lib.js';
+
+Object.assign(paths, { release: (id) => `#/g/${id}`, game: (s) => `#/play/${s}`, play: (s) => `#/play/${s}` });
+const cache = new Map();
+const get = (f) => cache.get(f) ?? cache.set(f, fetch(f, { cache: 'no-cache' }).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }).catch((e) => { cache.delete(f); throw e; })).get(f);
+const fold = (s) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f\u064B-\u0652]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+const grid = (list) => html`<div class="grid">${list.map(release)}</div>`;
+const own = (g) => ({ ...g, cover: `covers/${g.slug}.svg`, finalPrice: 0, playable: true });
+const row = (title, href, list) => html`<section class="sec"><header><h2>${title}</h2>${href ? html`<a href="${href}">شف الكل</a>` : ''}</header>${list}</section>`;
+const button = (c) => c.download ? html`<a class="btn" href="${c.download}">نزّل البرنامج لويندوز</a>` : html`<p class="note">البرنامج ينزل هنا قريب.</p>`;
+
+const pages = {
+  async home() {
+    const [d, c] = await Promise.all([get('data/home.json'), get('data/config.json')]);
+    return html`<section class="get-app"><div class="say"><h1>ألعابك كلها في برنامج واحد</h1>
+      <p>برنامج عربي مجاني لويندوز. يطلّع ألعاب Steam اللي على جهازك وفي حسابك، ويعرض كل لعبة كمبيوتر جديدة أول ما تنزل.</p>
+      ${button(c)}
+      <ul class="small"><li>شغّل ألعابك ونزّل اللي في حسابك بضغطة.</li><li>بدون تسجيل، وقائمة ألعابك تبقى على جهازك.</li><li>يحتاج ويندوز 10 أو أحدث، وبرنامج Steam لألعاب Steam.</li></ul></div>
+      <div class="fan">${(d.spotlight.length >= 4 ? d.spotlight : d.fresh).slice(0, 4).map((g) => html`<a href="${paths.release(g.id)}" aria-label="${g.title}">${cover(img(g.cover, 'cover_big_2x'), g.title, true)}</a>`)}</div></section>
+      ${row('نزلت الحين', '#/new', grid(d.fresh))}${row('الناس تنتظرها', '#/soon', grid(d.soon))}
+      ${row('العبها من المتصفح', null, html`<div class="grid">${d.own.map((g) => tape(own(g)))}</div>`)}
+      <section class="sec steps stack"><h2>تثبيت البرنامج</h2><p>افتح الملف بعد التنزيل. ممكن يطلع لك تنبيه من ويندوز اسمه SmartScreen، لأن البرنامج جديد وما عليه توقيع رقمي مدفوع. كود البرنامج منشور وتقدر تراجعه، والقرار لك إذا تكمّل.</p></section>
+      <p class="small muted" style="margin-top:32px">عدد الألعاب في القائمة: ${number(d.count)}. آخر تحديث: ${date(d.updated)}.</p>`;
+  },
+  async list(when, q) {
+    const all = await get('data/index.json'), now = Date.now();
+    let list, title;
+    if (q) {
+      const k = fold(q), rank = (g) => { const t = fold(g.title); return t === k ? 0 : t.startsWith(k) ? 1 : ` ${t}`.includes(` ${k}`) ? 2 : 3; };
+      list = k ? all.filter((g) => fold(g.title).includes(k)).map((g) => [rank(g), g]).sort((a, b) => a[0] - b[0] || b[1].hypes - a[1].hypes || b[1].at - a[1].at).map((x) => x[1]) : [];
+      title = `نتائج «${q}»`;
+    } else if (when === 'soon') { list = all.filter((g) => g.at > now).sort((a, b) => a.at - b.at); title = 'ألعاب جاية'; }
+    else { list = all.filter((g) => g.at <= now).sort((a, b) => b.at - a.at); title = 'نزلت في السوق'; }
+    let n = 48;
+    return { html: html`<h1>${title}</h1><p class="muted" style="margin:8px 0 20px">عدد الألعاب: ${number(list.length)}</p>${list.length ? grid(list.slice(0, n)) : html`<div class="empty"><h2>ما لقينا لعبة بهذا الاسم</h2><p class="muted">جرّب كلمة أقصر، أو اكتب الاسم بالإنجليزي.</p></div>`}${list.length > n ? html`<p style="text-align:center;margin-top:32px"><button class="btn alt" id="more">اعرض أكثر</button></p>` : ''}`,
+      ready() { const b = $('#more'); if (b) b.onclick = () => { $('.grid').insertAdjacentHTML('beforeend', html`${list.slice(n, n += 48).map(release)}`); b.hidden = n >= list.length; }; } };
+  },
+  async game(id) {
+    const [d, c] = await Promise.all([get(`catalog/p/${id >> 12}.json`), get('data/config.json')]), g = d.find((x) => x.id === id);
+    if (!g) throw new Error('404');
+    document.title = `${g.title} | ألعابك`;
+    const store = (s) => (/^https:\/\//.test(s.url) ? html`<a class="btn" href="${s.url}" target="_blank" rel="noopener">${g.at > Date.now() ? 'صفحتها' : 'احصل عليها'} في ${s.name}</a>` : '');
+    return html`<div class="game mk">${cover(g.cover && img(g.cover, 'cover_big_2x'), g.title, true)}<div class="info"><h1 dir="auto">${g.title}</h1>
+      <div class="buy">${g.pc === 0 ? html`<p class="note"><b>ما نزلت على الكمبيوتر للحين.</b> موجودة على بلايستيشن 5 وإكس بوكس بس.</p>` : ''}${g.stores.length ? html`<div class="row">${g.stores.map(store)}</div>` : html`<p>ما فيه رابط متجر لهذي اللعبة للحين.</p>`}${c.download ? html`<p class="small">تبغى تنزّلها وتشغّلها من مكان واحد؟ <a href="${c.download}">نزّل برنامج ألعابك</a></p>` : ''}</div>
+      <dl class="facts"><dt>${g.at > Date.now() ? 'تنزل' : 'نزلت'}</dt><dd>${date(g.at)}</dd>${g.studio ? html`<dt>المطور</dt><dd><bdi>${g.studio}</bdi></dd>` : ''}${g.genres.length ? html`<dt>التصنيف</dt><dd>${g.genres.join('، ')}</dd>` : ''}</dl>${g.summary ? html`<p class="prose" dir="auto">${g.summary}</p>` : ''}</div></div>
+      ${g.shots.length ? html`<section class="sec"><header><h2>صور من اللعبة</h2></header><div class="shots">${g.shots.map((s) => html`<img src="${img(s, 'screenshot_big')}" alt="" loading="lazy">`)}</div></section>` : ''}`;
+  },
+  async play(slug) {
+    const g = (await get('data/home.json')).own.find((x) => x.slug === slug);
+    if (!g) throw new Error('404');
+    document.title = `${g.title} | ألعابك`;
+    return { html: html`<div class="play"><h1>${g.title}</h1>${device('')}<p class="muted" style="text-align:center">${g.controls}</p></div>`, ready(root) { wirePad(root); load(root, { url: `games/${g.dir}/index.html`, title: g.title }); } };
+  },
+  privacy: async () => html`<div class="steps stack"><h1>الخصوصية</h1><p>الموقع ما يطلب حساب وما يستخدم كوكيز ولا أدوات تتبّع.</p><p>البرنامج يقرأ قائمة ألعابك من ملفات Steam على جهازك، ويعرضها لك فقط. القائمة ما تنرسل لنا ولا لأي أحد.</p><p>يتصل البرنامج بهذا الموقع عشان يجيب الألعاب الجديدة والتحديثات، وبخدمة IGDB عشان الصور، وبصفحة صاحب اللعبة في GitHub إذا نزّلت لعبة مجانية للمحاكي. مثل أي موقع، هذي الخدمات وGitHub اللي تستضيفنا تشوف عنوان الإنترنت (IP) وقت الاتصال.</p></div>`,
+};
+let turn = 0;
+async function render() {
+  const mine = ++turn, [, page = '', arg = ''] = location.hash.split('/'), q = decodeURIComponent(arg);
+  document.title = 'ألعابك: كل ألعابك في مكان واحد';
+  for (const a of $('#nav').children) a.toggleAttribute('aria-current', a.getAttribute('href') === `#/${page}`);
+  let out;
+  try {
+    out = await (page === '' ? pages.home() : page === 'new' || page === 'soon' ? pages.list(page) : page === 's' ? pages.list('', q) : page === 'g' && /^\d+$/.test(arg) ? pages.game(Number(arg)) : page === 'play' ? pages.play(arg) : page === 'privacy' ? pages.privacy() : Promise.reject(new Error('404')));
+  } catch (e) { out = html`<div class="empty"><h1>${e.message === '404' ? 'الصفحة غير موجودة' : 'ما قدرنا نفتح الصفحة'}</h1><p class="muted">${e.message === '404' ? 'الرابط قديم أو مكتوب غلط.' : 'تأكد من اتصالك وحدّث الصفحة.'}</p><a class="btn" href="#/">ارجع للرئيسية</a></div>`; }
+  if (mine !== turn) return;
+  $('#main').innerHTML = out.html ?? out; out.ready?.($('#main')); scrollTo(0, 0);
+}
+$('#search').onsubmit = (e) => { e.preventDefault(); const v = e.target.q.value.trim(); if (v) location.hash = `#/s/${encodeURIComponent(v)}`; };
+addEventListener('hashchange', render); render();

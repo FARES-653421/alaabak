@@ -1,0 +1,35 @@
+import test, { after } from 'node:test';
+import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
+import http from 'node:http';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { zipSync, strToU8 } from 'fflate';
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'free-')), D = path.join(dir, 'discs');
+Object.assign(process.env, { DATA_DIR: dir, DISCS_DIR: D });
+const { app } = await import('../server/app.js'), { GAMES } = await import('../server/free.js');
+const zip = Buffer.from(zipSync({ 'a/G.ELF': strToU8('elf-data') })), web = http.createServer((q, r) => (q.url === '/404' ? (r.statusCode = 404, r.end()) : r.end(q.url === '/z' ? zip : 'pkg-data')));
+await new Promise((r) => web.listen(0, r));
+const server = app.listen(0), o = `http://localhost:${web.address().port}`, sha = (b) => crypto.createHash('sha256').update(b).digest('hex'); await new Promise((r) => server.once('listening', r));
+after(() => { server.close(); web.close(); fs.rmSync(dir, { recursive: true, force: true }); });
+let cookie = ''; const call = async (method, url) => { const r = await fetch(`http://localhost:${server.address().port}/api${url}`, { method, headers: { cookie, 'Content-Type': 'application/json' }, body: url === '/auth/register' ? JSON.stringify({ name: 'فارس', email: 'a@x.test', password: 'password-1' }) : undefined }); cookie = r.headers.get('set-cookie')?.split(';')[0] ?? cookie; return { status: r.status, body: await r.json() }; };
+test('الألعاب المجانية', async () => {
+  for (const g of GAMES) for (const f of Object.values(g.files)) { assert.match(f.url, /^https:\/\/github\.com\/[\w-]+\/[\w-]+\/releases\/download\/v/); assert.match(f.sha, /^[0-9a-f]{64}$/); }
+  assert.equal((await call('GET', '/playstation/free')).body.games.length, GAMES.length); assert.equal(JSON.stringify((await call('GET', '/playstation/free')).body).includes('sha'), false);
+  assert.equal((await call('GET', '/local/free')).status, 403); await call('POST', '/auth/register');
+  const w = GAMES.find((g) => g.id === 'waternet'); w.files[2] = { url: `${o}/z`, sha: sha(zip), ext: 'elf', inside: 'a/G.ELF' }; w.files[3] = { url: `${o}/p`, sha: sha('pkg-data'), ext: 'pkg', titleId: 'JOYR00007' };
+  const put = (f) => path.join(D, 'Free', f);
+  assert.equal((await call('POST', '/local/free/2/waternet/play')).status, 404);
+  assert.equal((await call('POST', '/local/free/2/waternet/download')).status, 200); assert.equal(fs.readFileSync(put('PS2/waternet.elf'), 'utf8'), 'elf-data');
+  assert.equal((await call('POST', '/local/free/3/waternet/download')).status, 200);
+  w.files[1].url = `${o}/p`; assert.equal((await call('POST', '/local/free/1/waternet/download')).status, 502, 'بصمة غلط'); w.files[1].url = `${o}/404`; assert.equal((await call('POST', '/local/free/1/waternet/download')).status, 502); assert.equal(fs.existsSync(put('PS1/waternet.psexe')), false);
+  const E = path.join(D, 'Emulators'), log = path.join(dir, 'log'); fs.mkdirSync(E, { recursive: true }); for (const n of ['pcsx2-qt.exe', 'rpcs3.exe']) fs.writeFileSync(path.join(E, n), `#!/bin/sh\nprintf '%s|' "$@" > ${log}\n`, { mode: 0o755 });
+  const play = async (d) => { const r = await call('POST', `/local/free/${d}/waternet/play`); assert.equal(r.status, 200); await new Promise((k) => setTimeout(k, 300)); return [r.body, fs.readFileSync(log, 'utf8')]; };
+  assert.equal((await play(2))[1], `-fullscreen|-batch|--|${put('PS2/waternet.elf')}|`);
+  assert.equal((await call('GET', '/local/free')).body.games.waternet[3], 'install'); assert.deepEqual(await play(3), [{ installing: true }, `--installpkg|${put('PS3/waternet.pkg')}|`]);
+  const boot = path.join(E, 'dev_hdd0/game/JOYR00007/USRDIR/EBOOT.BIN'); fs.mkdirSync(path.dirname(boot), { recursive: true }); fs.writeFileSync(boot, '');
+  assert.equal((await play(3))[1], `--no-gui|--fullscreen|${boot}|`);
+  assert.equal((await call('DELETE', '/local/free/2/waternet')).status, 200); assert.equal((await call('GET', '/local/free')).body.games.waternet[2], 'get');
+  for (const u of ['/local/free/1/supertux', '/local/free/constructor/waternet', '/local/free/2/..%2f..%2fx']) assert.equal((await call('DELETE', u)).status, 404, u);
+});
