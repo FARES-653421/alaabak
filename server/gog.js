@@ -3,6 +3,7 @@
   فنقرأها منه ونشغّل ملفها مباشرة. ما ننزّل شيء ولا نعدّل على اللعبة.
 */
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { execFile, spawn } from 'node:child_process';
 import { promisify } from 'node:util';
@@ -14,13 +15,12 @@ db.exec('CREATE TABLE IF NOT EXISTS gog_played (id TEXT PRIMARY KEY, at INTEGER 
 const exec = promisify(execFile);
 const KEYS = ['HKLM\\SOFTWARE\\WOW6432Node\\GOG.com\\Games', 'HKLM\\SOFTWARE\\GOG.com\\Games', 'HKCU\\SOFTWARE\\GOG.com\\Games'];
 
+// صيغة reg export: "الاسم"="القيمة"، والشرطة مكررة
 export function parseGog(text) {
   const games = new Map(); let cur = null;
   for (const line of text.split(/\r?\n/)) {
-    const key = line.match(/^HKEY_.*\\GOG\.com\\Games\\(\d{1,20})\s*$/i);
-    if (key) { cur = { id: key[1] }; games.set(cur.id, cur); continue; }
-    if (/^HKEY_/.test(line)) { cur = null; continue; }
-    const v = cur && line.match(/^\s+(\S+)\s+REG_\w+\s*(.*?)\s*$/); if (v) cur[v[1].toLowerCase()] = v[2];
+    if (line[0] === '[') { const id = line.match(/\\GOG\.com\\Games\\(\d{1,20})\]$/i)?.[1]; cur = id ? { id } : null; if (cur) games.set(id, cur); continue; }
+    const v = cur && line.match(/^"([^"]+)"="(.*)"$/); if (v) cur[v[1].toLowerCase()] = v[2].replace(/\\(.)/g, '$1');
   }
   // الإضافات تعتمد على لعبة أساسية، وما لها ملف تشغيل
   return [...games.values()].filter((g) => g.gamename && g.exe && !g.dependson && /\.exe$/i.test(g.exe));
@@ -33,7 +33,12 @@ async function installed() {
   if (Date.now() - cache.at < 10000) return cache.list;
   let text = '';
   if (process.env.GOG_REG) text = fs.readFileSync(process.env.GOG_REG, 'utf8');
-  else if (process.platform === 'win32') for (const k of KEYS) { try { text += (await exec('reg', ['query', k, '/s'], { windowsHide: true, maxBuffer: 8e6 })).stdout; } catch { /* ما فيه ألعاب GOG هنا */ } }
+  else if (process.platform === 'win32') {
+    // reg export يكتب الملف بترميز يحفظ العربي والرموز، والطباعة العادية تخرّبها
+    const file = path.join(os.tmpdir(), `alaabak-gog-${process.pid}.reg`);
+    for (const k of KEYS) { try { await exec('reg', ['export', k, file, '/y'], { windowsHide: true }); text += `${fs.readFileSync(file, 'utf16le')}\n`; } catch { /* ما فيه ألعاب GOG هنا */ } }
+    fs.rmSync(file, { force: true });
+  }
   cache = { at: Date.now(), list: parseGog(text).filter((g) => fs.existsSync(g.exe)) };
   return cache.list;
 }
