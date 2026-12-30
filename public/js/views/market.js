@@ -1,9 +1,9 @@
-import { $, $$, isPc, bar, installDialog, localGames, wireLocal, html, api, state, act, toast, go, refresh, release as tile, img, cover, date, number } from '../lib.js';
+import { $, $$, about, loadSpecs, isPc, bar, installDialog, localGames, wireLocal, html, api, state, act, toast, go, refresh, release as tile, img, cover, date, number } from '../lib.js';
 
 const buy = (g) => g.stores.map((s, i) => html`<a class="btn ${i || state.local ? 'alt' : ''}" href="${s.url}" target="_blank" rel="noopener">${g.at > Date.now() || !isPc(g) ? 'صفحتها' : 'احصل عليها'} في ${s.name}</a>`);
 
 // واجهة المتجر: أبرز الألعاب اللي نزلت آخر شهر ونص
-const big = (g) => html`<img src="${img(g.shot, 'screenshot_big')}" alt=""><div class="txt"><h1 dir="auto">${g.title}</h1><p class="small">نزلت ${date(g.at)}${isPc(g) ? '' : ' على بلايستيشن 5 وإكس بوكس'}</p><p class="small clamp" dir="auto">${g.summary}</p><a class="btn" href="/release/${g.id}">صفحة اللعبة</a></div>`;
+const big = (g) => html`<img src="${img(g.shot, 'screenshot_big')}" alt=""><div class="txt"><h1 dir="auto">${g.title}</h1><p class="small">نزلت ${date(g.at)}${isPc(g) ? '' : ' على بلايستيشن 5 وإكس بوكس'}</p><p class="small clamp" dir="auto">${g.ar || g.summary}</p><a class="btn" href="/release/${g.id}">صفحة اللعبة</a></div>`;
 let shown = [];
 export const spotlight = (games) => { shown = games; return games.length ? html`<section class="spot" aria-label="أبرز الجديد"><div class="big">${big(games[0])}</div><div class="pick">${games.map((g, i) => html`<button data-i="${i}" aria-pressed="${i === 0}" aria-label="${g.title}"><img src="${img(g.cover, 'cover_small')}" alt=""><span dir="auto">${g.title}</span></button>`)}</div></section>` : ''; };
 spotlight.wire = (root) => {
@@ -41,11 +41,13 @@ export async function release({ id }) {
         <div class="buy"><div id="pc"></div>${isPc(g) ? '' : html`<p class="note"><b>ما نزلت على الكمبيوتر للحين.</b> موجودة على بلايستيشن 5 وإكس بوكس بس. أول ما تنزل نسخة الكمبيوتر الرسمية تتحدّث هذي الصفحة لحالها. أي موقع يعطيك تنزيل لها على الكمبيوتر الحين لا تثق فيه.</p>`}${g.stores.length ? html`<div class="row">${buy(g)}</div><p class="small muted">${isPc(g) ? 'السعر والدفع والتنزيل في المتجر نفسه.' : 'صفحات رسمية للأجهزة.'}</p>` : html`<p>ما فيه رابط متجر لهذي اللعبة للحين.</p>`}
           <div class="row">${mine === 'own' ? html`<button class="btn alt" data-k="">شيلها من مكتبتك</button>` : html`${out ? html`<button class="btn alt" data-k="own">عندي اللعبة، أضفها لمكتبتي</button>` : ''}<button class="btn alt" data-k="${mine === 'wish' ? '' : 'wish'}">${mine === 'wish' ? 'شيلها من الأمنيات' : 'أضف للأمنيات'}</button>`}</div></div>
         <dl class="facts"><dt>${out ? 'نزلت' : 'تنزل'}</dt><dd>${date(g.at)}</dd>${g.studio ? html`<dt>المطور</dt><dd><bdi>${g.studio}</bdi></dd>` : ''}${g.genres.length ? html`<dt>التصنيف</dt><dd>${g.genres.join('، ')}</dd>` : ''}</dl>
-        ${g.summary ? html`<p class="prose" dir="auto">${g.summary}</p>` : ''}</div></div>
+        ${about(g)}</div></div>
+      <div id="specs"></div>
       ${g.shots.length ? html`<section class="sec"><header><h2>صور من اللعبة</h2></header><div class="shots">${g.shots.map((s) => html`<img src="${img(s, 'screenshot_big')}" alt="" loading="lazy">`)}</div></section>` : ''}
       <p class="small muted" style="margin-top:28px">المعلومات والصور من <a href="${g.url}" target="_blank" rel="noopener">IGDB.com</a></p>`,
     ready(root) {
       const app = g.stores.find((s) => s.app)?.app, box = $('#pc', root);
+      loadSpecs($('#specs', root), app);
       if (state.local && app && out) {
         let last;
         const paint = async () => {

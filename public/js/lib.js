@@ -87,6 +87,19 @@ export const img = (id, size) => `https://images.igdb.com/igdb/image/upload/t_${
 export const isPc = (g) => g.pc !== false && g.pc !== 0;
 export const release = (g) => gcard({ href: paths.release(g.id), src: g.cover && img(g.cover, 'cover_big_2x'), title: g.title, meta: isPc(g) ? html`${date(g.at)}${g.stores.length ? html`<br><bdi>${g.stores.slice(0, 2).map((s) => s.name).join('، ')}</bdi>` : ''}` : 'بلايستيشن 5 وإكس بوكس بس' });
 
+// وصف اللعبة بالعربي، والأصل تحته لمن يبغاه
+export const about = (g) => (g.ar ? html`<div class="prose"><p dir="rtl">${g.ar}</p>${g.summary ? html`<details class="orig"><summary>${g.arMachine ? 'ترجمة آلية، شف النص الأصلي' : 'النص الأصلي بالإنجليزي'}</summary><p dir="auto">${g.summary}</p></details>` : ''}</div>` : g.summary ? html`<p class="prose" dir="auto">${g.summary}</p>` : '');
+// مواصفات التشغيل: الأقل والمناسب جنب بعض
+export const specs = (s, title = 'مواصفات تشغيل اللعبة') => {
+  const min = s?.min ?? [], rec = s?.rec ?? []; if (!min.length && !rec.length) return '';
+  // الرقم مع وحدته ما ينعكس داخل الكلام العربي
+  const tidy = (v) => v.replace(/ or /gi, ' / ').replace(/(\d[\d.,]*)\s*(GB|MB|TB|GHz|MHz)\b/gi, '\u2066$1 $2\u2069');
+  const names = [...new Set([...min, ...rec].map((x) => x[0]).filter(Boolean))], of = (l, n) => l.filter((x) => x[0] === n).map((x) => tidy(x[1])).join('، '), notes = [...new Set([...min, ...rec].filter((x) => !x[0]).map((x) => x[1]))];
+  return html`<section class="sec specs"><header><h2>${title}</h2></header><div class="panel scroll"><table><thead><tr><th></th><th>الحد الأدنى</th>${rec.length ? html`<th>الموصى بها</th>` : ''}</tr></thead><tbody>${names.map((n) => html`<tr><th scope="row">${n}</th><td dir="auto">${of(min, n) || 'ما ذكروه'}</td>${rec.length ? html`<td dir="auto">${of(rec, n) || 'ما ذكروه'}</td>` : ''}</tr>`)}</tbody></table></div>${notes.length ? html`<p class="small muted">${notes.join('. ')}.</p>` : ''}<p class="small muted">المواصفات من صفحة اللعبة في Steam.</p></section>`;
+};
+// يعبّي المواصفات بعد ما تفتح الصفحة، عشان ما تتأخر
+export const loadSpecs = (box, app, title) => { if (box && app) api(`/specs/${Number(app)}`).then((s) => { if (box.isConnected) box.innerHTML = specs(s, title); }, () => {}); };
+
 // ألعاب بلايستيشن القديمة
 // pc: ألعاب جهازه من Steam. المثبّتة تشتغل، واللي في حسابه تنزل، والباقي يروح لمتجرها الرسمي
 // emu: الأقراص اللي في مجلده، والمحاكي جاهز

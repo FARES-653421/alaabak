@@ -26,7 +26,11 @@ jobs:
         run: |
           owner=$(echo "$GITHUB_REPOSITORY_OWNER" | tr '[:upper:]' '[:lower:]')
           echo "{\"catalogUrl\":\"https://$owner.github.io/${GITHUB_REPOSITORY#*/}/catalog\"}" > desktop/config.json
-      - run: npx electron-builder --win --publish always
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          CSC_IDENTITY_AUTO_DISCOVERY: false
+      - run: npx electron-builder --win --publish never
+        env: { CSC_IDENTITY_AUTO_DISCOVERY: false }
+      # مسودة وحدة فيها كل الملفات. صاحب المستودع هو اللي ينشرها
+      - shell: bash
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          v="v$(node -p "require('./package.json').version")"
+          gh release create "$v" --draft --target "$GITHUB_SHA" --title "ألعابك ${v#v}" --notes-file build/notes.md dist/Alaabak-Setup.exe dist/Alaabak-Setup.exe.blockmap dist/latest.yml

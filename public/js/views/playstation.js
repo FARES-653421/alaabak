@@ -1,4 +1,4 @@
-import { $, $$, state, toast, bar, localGames, liveGames, wireLocal, installDialog, html, api, act, go, img, retro as tile, cover, date, number, refresh } from '../lib.js';
+import { $, $$, about, loadSpecs, state, toast, bar, localGames, liveGames, wireLocal, installDialog, html, api, act, go, img, retro as tile, cover, date, number, refresh } from '../lib.js';
 
 const emu = (device) => (state.local ? api(`/local/emulator/${device}`).then((e) => ({ ...e, device }), () => null) : null);
 const NAMES = { 1: 'بلايستيشن 1', 2: 'بلايستيشن 2', 3: 'بلايستيشن 3' };
@@ -67,12 +67,14 @@ export async function game({ id }) {
           ${g.stores.some((s) => s.name !== g.get?.name) ? html`<div class="row">${g.stores.filter((s) => s.name !== g.get?.name).map((s) => html`<a class="btn alt" href="${s.url}" target="_blank" rel="noopener">صفحتها في ${s.name}</a>`)}</div>` : ''}</div>
         ${on.map((o) => html`<section class="buy emu" data-device="${o.device}"></section>`)}
         <dl class="facts">${on.map((o) => html`<dt>${NAMES[o.device]}</dt><dd>${o.at === null ? 'التاريخ غير معروف' : date(o.at)}</dd>`)}${g.studio ? html`<dt>المطور</dt><dd><bdi>${g.studio}</bdi></dd>` : ''}${g.genres.length ? html`<dt>التصنيف</dt><dd>${g.genres.join('، ')}</dd>` : ''}</dl>
-        ${g.summary ? html`<p class="prose" dir="auto">${g.summary}</p>` : ''}</div></div>
+        ${about(g)}</div></div>
+      <div id="specs"></div>
       ${g.shots.length ? html`<section class="sec"><header><h2>صور من اللعبة</h2></header><div class="shots">${g.shots.map((s) => html`<img src="${img(s, 'screenshot_big')}" alt="" loading="lazy">`)}</div></section>` : ''}
       <p class="small muted" style="margin-top:28px">المعلومات والصور من <a href="${g.url}" target="_blank" rel="noopener">IGDB.com</a></p>`,
     ready(root) {
       for (const s of $$('.emu', root)) emulatorBox(s, g);
       const box = $('#pc', root), app = g.get?.app; let last;
+      loadSpecs($('#specs', root), app, 'مواصفات نسخة الكمبيوتر');
       if (!g.get) return;
       const paint = (pc) => {
         const has = app && pc.games.some((x) => x.id === app), dl = app && pc.downloads?.find((x) => x.id === app), own = app && pc.owned?.some((x) => x.id === app);

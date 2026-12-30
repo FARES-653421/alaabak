@@ -6,6 +6,7 @@ import { Router } from 'express';
 import { db, get, all, run, tx, normalize } from './db.js';
 import { needUser, needAdmin } from './auth.js';
 import { fail, text, rateLimit } from './http.js';
+import { pullArabic, withArabic } from './arabic.js';
 import { SHELLS } from './catalog.js';
 import { config } from './config.js';
 
@@ -184,7 +185,7 @@ export function cleanRelease(r) {
 async function pullCatalog() {
   try {
     const load = async (f) => { const r = await fetch(`${config.catalogUrl}/${f}`, { signal: AbortSignal.timeout(120000) }); if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); };
-    const { parts } = await load('version.json');
+    const { parts, ar } = await load('version.json');
     const have = JSON.parse(setting('catalog_parts') ?? '{}');
     let count = 0;
     for (const [k, hash] of Object.entries(parts ?? {})) {
@@ -193,6 +194,7 @@ async function pullCatalog() {
       tx(() => { list.forEach(save); have[k] = hash; store('catalog_parts', JSON.stringify(have)); }); // لو انقطع النت نكمّل من نفس المكان
       count += list.length;
     }
+    await pullArabic(load, ar).catch((e) => console.error('الأوصاف العربية:', e.message));
     store('igdb_last', Date.now()); store('igdb_error', '');
     return count;
   } catch (e) { store('igdb_error', 'ما قدرنا نحدّث قائمة الألعاب. نجرّب مرة ثانية بعد ساعة.'); throw e; }
@@ -212,7 +214,7 @@ export function marketHome() {
   const now = Date.now();
   return {
     connected: connected(),
-    spotlight: all(`SELECT * FROM releases WHERE (released_at BETWEEN ? AND ? OR pc=0) AND shots<>'[]' AND (stores<>'[]' OR pc=0) AND cover IS NOT NULL ORDER BY pc, hypes DESC, released_at DESC LIMIT 5`, now - 45 * DAY * 1000, now).map((r) => ({ ...card(r), summary: r.summary })),
+    spotlight: all(`SELECT * FROM releases WHERE (released_at BETWEEN ? AND ? OR pc=0) AND shots<>'[]' AND (stores<>'[]' OR pc=0) AND cover IS NOT NULL ORDER BY pc, hypes DESC, released_at DESC LIMIT 5`, now - 45 * DAY * 1000, now).map((r) => withArabic({ ...card(r), summary: r.summary })),
     fresh: all('SELECT * FROM releases WHERE released_at<=? AND cover IS NOT NULL ORDER BY released_at DESC, hypes DESC LIMIT 12', now).map(card),
     soon: all('SELECT * FROM releases WHERE released_at>? AND cover IS NOT NULL ORDER BY hypes DESC, released_at LIMIT 6', now).map(card),
   };
@@ -241,7 +243,7 @@ marketRoutes.get('/releases', (req, res, next) => (req.query.q ? searchLimit(req
 const find = (req) => get('SELECT * FROM releases WHERE id=?', Number(req.params.id) || 0) ?? fail(404, 'ما لقينا هذي اللعبة.');
 marketRoutes.get('/releases/:id', (req, res) => {
   const r = find(req);
-  res.json({ game: { ...card(r), summary: r.summary, shots: JSON.parse(r.shots), url: r.url },
+  res.json({ game: withArabic({ ...card(r), summary: r.summary, shots: JSON.parse(r.shots), url: r.url }),
     mine: req.user ? get('SELECT kind FROM my_releases WHERE user_id=? AND release_id=?', req.user.id, r.id)?.kind ?? null : null });
 });
 marketRoutes.put('/releases/:id/mine', needUser, (req, res) => {

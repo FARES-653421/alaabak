@@ -7,6 +7,7 @@ import { db, get, all, run, tx, normalize } from './db.js';
 import { fail } from './http.js';
 import { SHELLS } from './catalog.js';
 import { freeList } from './free.js';
+import { withArabic } from './arabic.js';
 import { config } from './config.js';
 import { ADULT, FIELDS, storesOf, cleanRelease, details, hasKeys, pause, query, setting, sync, store } from './market.js';
 
@@ -102,7 +103,7 @@ retroRoutes.get('/playstation', (req, res) => {
 retroRoutes.get('/playstation/free', (_req, res) => res.json({ games: freeList }));
 retroRoutes.get('/playstation/game/:id', (req, res) => {
   const r = get('SELECT * FROM retro WHERE id=?', Number(req.params.id) || 0) ?? fail(404, 'ما لقينا هذي اللعبة.');
-  res.json({ game: { ...card(r), summary: r.summary, genres: JSON.parse(r.genres), shots: JSON.parse(r.shots), stores: JSON.parse(r.stores), url: r.url },
+  res.json({ game: withArabic({ ...card(r), summary: r.summary, genres: JSON.parse(r.genres), shots: JSON.parse(r.shots), stores: JSON.parse(r.stores), url: r.url }),
     on: all('SELECT device, at FROM retro_on WHERE game_id=? ORDER BY device', r.id), release: !!get('SELECT 1 FROM releases WHERE id=?', r.id) });
 });
 retroRoutes.get('/playstation/:device', (req, res) => {

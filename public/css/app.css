@@ -180,3 +180,6 @@ dialog.wide{width:min(900px,calc(100% - 32px))}
 .devs{list-style:none;margin:0;padding:0;display:grid;gap:10px}.devs li{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px}.devs b{min-width:112px}
 @media(max-width:560px){.freegame{grid-template-columns:84px minmax(0,1fr);gap:14px;padding:14px}.tabs{gap:6px}.tabs a{padding:12px 3px;font-size:clamp(14px,3.7vw,22px)}}
 #free{margin-top:20px}
+.orig{margin-top:10px;font-size:14px}.orig summary{cursor:pointer;color:var(--ink-2);text-decoration:underline;text-underline-offset:4px}.specs table{min-width:0}.specs th[scope=row]{white-space:nowrap;text-align:start}.specs td{vertical-align:top;overflow-wrap:anywhere}
+.specs td{white-space:normal;line-height:1.6}.specs table{table-layout:fixed}.specs thead th:first-child{width:150px}
+@media(max-width:560px){.specs .panel{padding:10px}.specs table{font-size:13px}.specs th,.specs td{padding:10px 6px}.specs thead th:first-child{width:84px}.specs th[scope=row]{white-space:normal}}

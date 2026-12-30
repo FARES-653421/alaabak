@@ -1,4 +1,4 @@
-import { $, html, paths, img, cover, release, tape, date, number, device, load, wirePad } from './lib.js';
+import { $, about, specs, html, paths, img, cover, release, tape, date, number, device, load, wirePad } from './lib.js';
 
 Object.assign(paths, { release: (id) => `#/g/${id}`, game: (s) => `#/play/${s}`, play: (s) => `#/play/${s}` });
 const cache = new Map();
@@ -20,7 +20,7 @@ const pages = {
       ${row('نزلت الحين', '#/new', grid(d.fresh))}${row('الناس تنتظرها', '#/soon', grid(d.soon))}
       ${row('العبها من المتصفح', null, html`<div class="grid">${d.own.map((g) => tape(own(g)))}</div>`)}
       <section class="sec steps stack"><h2>تثبيت البرنامج</h2><p>افتح الملف بعد التنزيل. ممكن يطلع لك تنبيه من ويندوز اسمه SmartScreen، لأن البرنامج جديد وما عليه توقيع رقمي مدفوع. كود البرنامج منشور وتقدر تراجعه، والقرار لك إذا تكمّل.</p></section>
-      <p class="small muted" style="margin-top:32px">عدد الألعاب في القائمة: ${number(d.count)}. آخر تحديث: ${date(d.updated)}.</p>`;
+      <p class="small muted" style="margin-top:32px">عدد الألعاب في القائمة: ${number(d.count)}. آخر تحديث: ${date(d.updated)}. الترجمة الآلية بنموذج OPUS-MT من جامعة هلسنكي (CC BY 4.0).</p>`;
   },
   async list(when, q) {
     const all = await get('data/index.json'), now = Date.now();
@@ -36,13 +36,15 @@ const pages = {
       ready() { const b = $('#more'); if (b) b.onclick = () => { $('.grid').insertAdjacentHTML('beforeend', html`${list.slice(n, n += 48).map(release)}`); b.hidden = n >= list.length; }; } };
   },
   async game(id) {
-    const [d, c] = await Promise.all([get(`catalog/p/${id >> 12}.json`), get('data/config.json')]), g = d.find((x) => x.id === id);
+    const k = id >> 12, v = await get('catalog/version.json'), extra = (dir) => (v[dir]?.[k] ? get(`catalog/${dir}/${k}.json?v=${v[dir][k]}`).then((x) => x[id], () => null) : null);
+    const [d, c, ar, sp] = await Promise.all([get(`catalog/p/${k}.json`), get('data/config.json'), extra('ar'), extra('specs')]), g = d.find((x) => x.id === id);
     if (!g) throw new Error('404');
     document.title = `${g.title} | ألعابك`;
     const store = (s) => (/^https:\/\//.test(s.url) ? html`<a class="btn" href="${s.url}" target="_blank" rel="noopener">${g.at > Date.now() ? 'صفحتها' : 'احصل عليها'} في ${s.name}</a>` : '');
     return html`<div class="game mk">${cover(g.cover && img(g.cover, 'cover_big_2x'), g.title, true)}<div class="info"><h1 dir="auto">${g.title}</h1>
       <div class="buy">${g.pc === 0 ? html`<p class="note"><b>ما نزلت على الكمبيوتر للحين.</b> موجودة على بلايستيشن 5 وإكس بوكس بس.</p>` : ''}${g.stores.length ? html`<div class="row">${g.stores.map(store)}</div>` : html`<p>ما فيه رابط متجر لهذي اللعبة للحين.</p>`}${c.download ? html`<p class="small">تبغى تنزّلها وتشغّلها من مكان واحد؟ <a href="${c.download}">نزّل برنامج ألعابك</a></p>` : ''}</div>
-      <dl class="facts"><dt>${g.at > Date.now() ? 'تنزل' : 'نزلت'}</dt><dd>${date(g.at)}</dd>${g.studio ? html`<dt>المطور</dt><dd><bdi>${g.studio}</bdi></dd>` : ''}${g.genres.length ? html`<dt>التصنيف</dt><dd>${g.genres.join('، ')}</dd>` : ''}</dl>${g.summary ? html`<p class="prose" dir="auto">${g.summary}</p>` : ''}</div></div>
+      <dl class="facts"><dt>${g.at > Date.now() ? 'تنزل' : 'نزلت'}</dt><dd>${date(g.at)}</dd>${g.studio ? html`<dt>المطور</dt><dd><bdi>${g.studio}</bdi></dd>` : ''}${g.genres.length ? html`<dt>التصنيف</dt><dd>${g.genres.join('، ')}</dd>` : ''}</dl>${about({ ...g, ar: ar?.[1], arMachine: ar?.[2] !== 1 })}</div></div>
+      ${specs(sp)}
       ${g.shots.length ? html`<section class="sec"><header><h2>صور من اللعبة</h2></header><div class="shots">${g.shots.map((s) => html`<img src="${img(s, 'screenshot_big')}" alt="" loading="lazy">`)}</div></section>` : ''}`;
   },
   async play(slug) {
@@ -51,7 +53,7 @@ const pages = {
     document.title = `${g.title} | ألعابك`;
     return { html: html`<div class="play"><h1>${g.title}</h1>${device('')}<p class="muted" style="text-align:center">${g.controls}</p></div>`, ready(root) { wirePad(root); load(root, { url: `games/${g.dir}/index.html`, title: g.title }); } };
   },
-  privacy: async () => html`<div class="steps stack"><h1>الخصوصية</h1><p>الموقع ما يطلب حساب وما يستخدم كوكيز ولا أدوات تتبّع.</p><p>البرنامج يقرأ قائمة ألعابك من ملفات Steam على جهازك، ويعرضها لك فقط. القائمة ما تنرسل لنا ولا لأي أحد.</p><p>يتصل البرنامج بهذا الموقع عشان يجيب الألعاب الجديدة والتحديثات، وبخدمة IGDB عشان الصور، وبصفحة صاحب اللعبة في GitHub إذا نزّلت لعبة مجانية للمحاكي. مثل أي موقع، هذي الخدمات وGitHub اللي تستضيفنا تشوف عنوان الإنترنت (IP) وقت الاتصال.</p></div>`,
+  privacy: async () => html`<div class="steps stack"><h1>الخصوصية</h1><p>الموقع ما يطلب حساب وما يستخدم كوكيز ولا أدوات تتبّع.</p><p>البرنامج يقرأ قائمة ألعابك من ملفات Steam على جهازك، ويعرضها لك فقط. القائمة ما تنرسل لنا ولا لأي أحد.</p><p>يتصل البرنامج بهذا الموقع عشان يجيب الألعاب الجديدة والتحديثات، وبخدمة IGDB عشان الصور، وبمتجر Steam عشان مواصفات اللعبة اللي تفتحها، وبصفحة صاحب اللعبة في GitHub إذا نزّلت لعبة مجانية للمحاكي. مثل أي موقع، هذي الخدمات وGitHub اللي تستضيفنا تشوف عنوان الإنترنت (IP) وقت الاتصال.</p></div>`,
 };
 let turn = 0;
 async function render() {
