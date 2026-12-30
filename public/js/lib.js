@@ -93,7 +93,7 @@ export const about = (g) => (g.ar ? html`<div class="prose"><p dir="rtl">${g.ar}
 export const specs = (s, title = 'مواصفات تشغيل اللعبة') => {
   const min = s?.min ?? [], rec = s?.rec ?? []; if (!min.length && !rec.length) return '';
   // الرقم مع وحدته ما ينعكس داخل الكلام العربي
-  const tidy = (v) => v.replace(/ or /gi, ' / ').replace(/(\d[\d.,]*)\s*(GB|MB|TB|GHz|MHz)\b/gi, '\u2066$1 $2\u2069');
+  const tidy = (v) => v.replace(/ or | ?\|\| ?/gi, ' / ').replace(/(\d[\d.,]*)\s*(GB|MB|TB|GHz|MHz)\b/gi, '\u2066$1 $2\u2069');
   const names = [...new Set([...min, ...rec].map((x) => x[0]).filter(Boolean))], of = (l, n) => l.filter((x) => x[0] === n).map((x) => tidy(x[1])).join('، '), notes = [...new Set([...min, ...rec].filter((x) => !x[0]).map((x) => x[1]))];
   return html`<section class="sec specs"><header><h2>${title}</h2></header><div class="panel scroll"><table><thead><tr><th></th><th>الحد الأدنى</th>${rec.length ? html`<th>الموصى بها</th>` : ''}</tr></thead><tbody>${names.map((n) => html`<tr><th scope="row">${n}</th><td dir="auto">${of(min, n) || 'ما ذكروه'}</td>${rec.length ? html`<td dir="auto">${of(rec, n) || 'ما ذكروه'}</td>` : ''}</tr>`)}</tbody></table></div>${notes.length ? html`<p class="small muted">${notes.join('. ')}.</p>` : ''}<p class="small muted">المواصفات من صفحة اللعبة في Steam.</p></section>`;
 };
@@ -246,3 +246,25 @@ export const preview = (info) => {
   const d = dialog(html`<div class="stack"><div class="row" style="justify-content:space-between"><h2>${info.title}</h2><button class="btn alt sm" data-close>إغلاق</button></div>${device('')}<p class="muted small">${info.controls}</p></div>`, true);
   wirePad(d); load(d, info);
 };
+
+// الخلفية المتحركة: أشكال أجهزة تحكم مرسومة هنا، مو من أي لعبة أو شركة
+const SHAPES = [
+  '<path d="M20 20h24c10 0 14 9 16 20 1 8-8 11-13 4l-5-7H22l-5 7c-5 7-14 4-13-4 2-11 6-20 16-20zM17 25v8M13 29h8M43 27h.1M48 31h.1"/>',
+  '<path d="M24 6h16v18h18v16H40v18H24V40H6V24h18z"/><path d="M32 13v2M32 49v2M13 32h2M49 32h2"/>',
+  '<circle cx="32" cy="14" r="9"/><path d="M32 23v20M12 43h40l4 14H8zM44 43v-4h6v4"/>',
+  '<path d="M12 10h12v6h16v-6h12v6h6v18h-6v6h-6v6h-6v6h-6v6h-4v-6h-6v-6h-6v-6h-6v-6H6V16h6z"/>',
+  '<rect x="8" y="8" width="48" height="48" rx="9"/><rect x="16" y="13" width="32" height="32" rx="6"/><path d="M26 33l6-8 6 8"/>',
+];
+export function backdrop() {
+  const el = document.createElement('div'); el.className = 'sky'; el.setAttribute('aria-hidden', 'true');
+  // [الشكل، المكان، الحجم، المدة، اللون]
+  const bits = [[0, 4, 92, 34, 0], [3, 13, 44, 25, 1], [1, 23, 60, 30, 1], [4, 34, 50, 38, 0], [2, 45, 64, 33, 1], [3, 55, 36, 23, 0], [0, 64, 74, 36, 1], [1, 74, 46, 27, 0], [2, 84, 76, 40, 0], [4, 92, 56, 29, 1]];
+  el.innerHTML = `<b></b><b></b><b></b><div class="floor"><i></i></div>${bits.map(([n, x, w, t, c], i) => `<svg viewBox="0 0 64 64" style="--x:${x}%;--w:${w}px;--t:${t}s;--d:-${(i * 7.3) % t}s;--c:${c ? '#A56BFF' : '#4F9BFF'};--o:${w > 60 ? 0.36 : 0.28}">${SHAPES[n]}</svg>`).join('')}`;
+  document.body.prepend(el);
+  const button = document.querySelector('#motion'), root = document.documentElement;
+  let calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  try { const saved = localStorage.getItem('motion'); if (saved) calm = saved === 'off'; } catch { /* التخزين مقفول */ }
+  const show = () => { root.classList.toggle('calm', calm); if (button) button.textContent = calm ? 'شغّل حركة الخلفية' : 'وقّف حركة الخلفية'; };
+  button?.addEventListener('click', () => { calm = !calm; show(); try { localStorage.setItem('motion', calm ? 'off' : 'on'); } catch { /* التخزين مقفول */ } });
+  show();
+}

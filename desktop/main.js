@@ -30,7 +30,7 @@ async function open() {
   // المفتاح ينضاف لطلبات نافذتنا على خادمنا فقط
   session.defaultSession.webRequest.onBeforeSendHeaders({ urls: [`${origin}/api/*`] }, (d, done) => done({ requestHeaders: { ...d.requestHeaders, ...(d.frame && d.frame === win?.webContents.mainFrame && { 'X-Alaabak-Key': key }) } }));
   session.defaultSession.setPermissionRequestHandler((_w, permission, done) => done(['fullscreen', 'pointerLock'].includes(permission)));
-  win = new BrowserWindow({ width: 1320, height: 860, minWidth: 420, minHeight: 560, show: false, backgroundColor: '#DEDBEA', title: 'ألعابك', icon: path.join(here, '../public/icon-512.png'),
+  win = new BrowserWindow({ width: 1320, height: 860, minWidth: 420, minHeight: 560, show: false, backgroundColor: '#0B0922', title: 'ألعابك', icon: path.join(here, '../public/icon-512.png'),
     webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false } });
   win.webContents.setWindowOpenHandler(({ url }) => { outside(url); return { action: 'deny' }; });
   win.webContents.on('will-navigate', (e, url) => { if (new URL(url).origin !== origin) { e.preventDefault(); outside(url); } });

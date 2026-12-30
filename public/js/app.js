@@ -1,10 +1,11 @@
-import { $, $$, liveGames, bar, syncState, html, api, state, go, act, toast } from './lib.js';
+import { backdrop, $, $$, liveGames, bar, syncState, html, api, state, go, act, toast } from './lib.js';
 import * as store from './views/store.js';
 import * as account from './views/account.js';
 import * as studio from './views/studio.js';
 import * as market from './views/market.js';
 import * as playstation from './views/playstation.js';
 import { downloads } from './views/downloads.js';
+backdrop();
 
 const routes = [
   [/^\/$/, store.home, 'المتجر'], [/^\/browse$/, store.browse, 'كل الألعاب'], [/^\/releases$/, market.list, 'إصدارات السوق'], [/^\/release\/(\d+)$/, market.release], [/^\/playstation\/([123])$/, playstation.list], [/^\/playstation\/free$/, playstation.free, 'ألعاب مجانية للمحاكيات'], [/^\/playstation\/game\/(\d+)$/, playstation.game], [/^\/game\/([\w-]+)$/, store.game], [/^\/play\/([\w-]+)$/, store.play],

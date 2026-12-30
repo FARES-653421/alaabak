@@ -1,4 +1,5 @@
-import { $, about, specs, html, paths, img, cover, release, tape, date, number, device, load, wirePad } from './lib.js';
+import { backdrop, $, about, specs, html, paths, img, cover, release, tape, date, number, device, load, wirePad } from './lib.js';
+backdrop();
 
 Object.assign(paths, { release: (id) => `#/g/${id}`, game: (s) => `#/play/${s}`, play: (s) => `#/play/${s}` });
 const cache = new Map();
