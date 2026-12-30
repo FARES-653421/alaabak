@@ -1,0 +1,25 @@
+import test, { after } from 'node:test';
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'deals-')); let asked = [], down = false;
+const P = { 10: { currency: 'SAR', initial: 13122, final: 3280, discount_percent: 75 }, 11: { currency: 'SAR', initial: 5000, final: 5000, discount_percent: 0 }, 13: { currency: 'USD', initial: 1, final: 1, discount_percent: 0 } };
+const web = http.createServer((q, r) => { const ids = new URL(q.url, 'http://x').searchParams.get('appids').split(','); asked.push(ids.join()); if (down) { r.statusCode = 429; return r.end(); } r.end(JSON.stringify(Object.fromEntries(ids.map((i) => [i, { success: true, data: P[i] ? { price_overview: P[i] } : [] }])))); });
+await new Promise((r) => web.listen(0, r)); Object.assign(process.env, { DATA_DIR: path.join(dir, 'data'), STEAM_STORE_URL: `http://127.0.0.1:${web.address().port}/a` });
+const { app } = await import('../server/app.js'), { run } = await import('../server/db.js'), { prices, seriesOf } = await import('../server/deals.js');
+const server = app.listen(0); await new Promise((r) => server.once('listening', r)); const base = `http://localhost:${server.address().port}/api`;
+after(() => { web.close(); server.close(); try { fs.rmSync(dir, { recursive: true, force: true }); } catch { /* ويندوز */ } });
+const add = (id, title, a) => run("INSERT INTO releases (id,title,summary,studio,genres,released_at,cover,shots,stores,hypes,url,search,pc) VALUES (?,?,'','','[]',?,NULL,'[]',?,0,'',?,1)", id, title, id, JSON.stringify([{ name: 'Steam', url: 'https://store.steampowered.com/app/1', app: a }]), title.toLowerCase());
+add(1, 'Resident Evil 4', '10'); add(2, 'Resident Evil Village', '11'); add(3, 'Not Resident Evil', '12'); add(4, 'Uncharted Waters Origin', '14'); add(5, 'UNCHARTED: Legacy of Thieves Collection', '15');
+test('السلاسل والأسعار والتنبيه', async () => {
+  const get = (u, h) => fetch(base + u, { headers: h });
+  assert.deepEqual((await (await get('/series/resident-evil')).json()).pc.map((g) => g.id), [2, 1]); assert.deepEqual((await (await get('/series/uncharted')).json()).pc.map((g) => g.id), [5]); assert.equal((await get('/series/x')).status, 404); assert.equal(seriesOf('God of Warfare'), undefined);
+  assert.deepEqual(await (await get('/prices?apps=10,11,12,13,abc')).json(), { 10: { price: 13122, final: 3280, off: 75 }, 11: { price: 5000, final: 5000, off: 0 } }); await prices([10, 11]); assert.equal(asked.length, 1, 'السعر محفوظ');
+  run('UPDATE prices SET at=at-7*3600000'); down = true; assert.equal((await prices([10]))[10].final, 3280, 'لو Steam وقف نعرض آخر سعر'); down = false;
+  assert.equal((await get('/deals')).status, 401);
+  const reg = await fetch(`${base}/auth/register`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: 'فارس', email: 'a@b.co', password: 'longpassword1' }) }), cookie = reg.headers.get('set-cookie').split(';')[0];
+  for (const id of [1, 2]) await fetch(`${base}/releases/${id}/mine`, { method: 'PUT', headers: { cookie, 'Content-Type': 'application/json' }, body: '{"kind":"wish"}' });
+  assert.deepEqual((await (await get('/deals', { cookie })).json()).games.map((g) => [g.id, g.deal.off]), [[1, 75]]);
+});

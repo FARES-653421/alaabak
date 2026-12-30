@@ -222,7 +222,7 @@ localRoutes.get('/install/:id', async (req, res) => {
 localRoutes.post('/install/:id', async (req, res) => {
   const { id } = req.params;
   const dir = await findSteam(), mine = dir && ownedGames(dir).some((g) => g.id === id);
-  if (!mine && (!/^\d{1,10}$/.test(id) || !get("SELECT 1 FROM releases, json_each(releases.stores) s WHERE json_extract(s.value,'$.app')=? UNION SELECT 1 FROM retro, json_each(retro.stores) s WHERE retro.pc=1 AND json_extract(s.value,'$.app')=? UNION SELECT 1 FROM retro WHERE json_extract(alt,'$.get.app')=?", id, id, id))) fail(404, 'ما لقينا هذي اللعبة في Steam.');
+  if (!mine && (!/^\d{1,10}$/.test(id) || !get("SELECT 1 FROM releases, json_each(releases.stores) s WHERE json_extract(s.value,'$.app')=? UNION SELECT 1 FROM retro, json_each(retro.stores) s WHERE retro.pc=1 AND json_extract(s.value,'$.app')=? UNION SELECT 1 FROM retro WHERE json_extract(alt,'$.get.app')=? UNION SELECT 1 FROM demos WHERE app=? UNION SELECT 1 FROM specs WHERE json_extract(data,'$.demo')=?", id, id, id, Number(id), Number(id)))) fail(404, 'ما لقينا هذي اللعبة في Steam.');
   if (req.body.library) {
     if (!mine || !direct()) fail(409, 'التنزيل المباشر للألعاب اللي في حسابك.');
     await installDirect(id, req.body.library);

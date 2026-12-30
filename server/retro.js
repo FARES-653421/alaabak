@@ -9,7 +9,7 @@ import { SHELLS } from './catalog.js';
 import { freeList } from './free.js';
 import { withArabic } from './arabic.js';
 import { config } from './config.js';
-import { ADULT, FIELDS, storesOf, cleanRelease, details, hasKeys, pause, query, setting, sync, store } from './market.js';
+import { ADULT, FIELDS, storesOf, cleanRelease, details, hasKeys, pause, query, setOldGames, setting, sync, store } from './market.js';
 
 db.exec(`
 CREATE TABLE IF NOT EXISTS retro (
@@ -94,6 +94,7 @@ const card = (r) => { const alt = r.alt ? JSON.parse(r.alt) : null; return ({ ge
 const SIZE = 36, SORTS = { name: 'title COLLATE NOCASE, id', new: 'at IS NULL, at DESC, id', old: 'at IS NULL, at, id' };
 const like = (q) => `%${normalize(q).slice(0, 80).replace(/[\\%_]/g, '\\$&')}%`;
 export const retroRoutes = Router();
+setOldGames((t) => all('SELECT r.*, min(o.at) at, group_concat(o.device) devices FROM retro r JOIN retro_on o ON o.game_id=r.id WHERE r.title LIKE ? GROUP BY r.id ORDER BY at IS NULL, at', t).map((r) => ({ ...card(r), devices: r.devices.split(',').map(Number).sort() })));
 // بحث في الأجهزة الثلاثة مع بعض
 retroRoutes.get('/playstation', (req, res) => {
   const counts = Object.fromEntries(Object.keys(DEVICES).map((d) => [d, get('SELECT count(*) n FROM retro_on WHERE device=?', Number(d)).n]));

@@ -7,6 +7,7 @@ import { db, get, all, run, tx, normalize } from './db.js';
 import { needUser, needAdmin } from './auth.js';
 import { fail, text, rateLimit } from './http.js';
 import { pullArabic, withArabic } from './arabic.js';
+import { dealsRoutes } from './deals.js';
 import { freeGamesRoutes, freeList, gifts, isFree, pullFree } from './freegames.js';
 import { SHELLS } from './catalog.js';
 import { config } from './config.js';
@@ -227,6 +228,8 @@ export function marketHome() {
 }
 
 export const marketRoutes = Router();
+// بطاقات بلايستيشن تجي من retro.js بعد ما يشتغل، عشان ما يستورد كل ملف الثاني
+let oldGames = () => []; export const setOldGames = (f) => { oldGames = f; };
 const SIZE = 36;
 marketRoutes.get('/releases', (req, res, next) => (req.query.q ? searchLimit(req, res, next) : next()), async (req, res) => {
   const { when, store: shop, q, sort } = req.query, now = Date.now();
@@ -247,6 +250,7 @@ marketRoutes.get('/releases', (req, res, next) => (req.query.q ? searchLimit(req
   res.json({ connected: connected(), storeNames: STORES.map(([n]) => n), total: get(`SELECT count(*) n FROM releases WHERE ${w}`, ...args).n, more: rows.length > SIZE, games: rows.slice(0, SIZE).map(card) });
 });
 marketRoutes.use(freeGamesRoutes(card));
+marketRoutes.use(dealsRoutes(card, (id) => myReleases(id, 'wish'), (like) => oldGames(like)));
 const find = (req) => get('SELECT * FROM releases WHERE id=?', Number(req.params.id) || 0) ?? fail(404, 'ما لقينا هذي اللعبة.');
 marketRoutes.get('/releases/:id', (req, res) => {
   const r = find(req);

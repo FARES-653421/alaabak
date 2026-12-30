@@ -26,17 +26,17 @@ export function parseSpecs(htmlText) {
 const arabic = (s) => (s.match(/[\u0621-\u064a]/g) ?? []).length;
 // يرجع {min, rec, about}. about وصف عربي رسمي إذا المطور كتبه
 export async function steamPage(app) {
-  const r = await fetch(`${URL_}?appids=${app}&l=arabic&filters=basic`, { signal: AbortSignal.timeout(15000), headers: { 'Accept-Language': 'ar' } });
+  const r = await fetch(`${URL_}?appids=${app}&l=arabic&filters=basic,demos`, { signal: AbortSignal.timeout(15000), headers: { 'Accept-Language': 'ar' } });
   if (!r.ok) throw Object.assign(new Error(`Steam HTTP ${r.status}`), { status: r.status });
   const d = (await r.json())?.[app], x = d?.success ? d.data : null, about = plain(String(x?.short_description ?? '')).slice(0, 1200);
-  return { min: parseSpecs(x?.pc_requirements?.minimum), rec: parseSpecs(x?.pc_requirements?.recommended), about: arabic(about) > 25 ? about : null, free: x?.type === 'game' && x.is_free === true };
+  return { min: parseSpecs(x?.pc_requirements?.minimum), rec: parseSpecs(x?.pc_requirements?.recommended), about: arabic(about) > 25 ? about : null, free: x?.type === 'game' && x.is_free === true, demo: Number.isSafeInteger(x?.demos?.[0]?.appid) ? x.demos[0].appid : null };
 }
 export const specsRoutes = Router();
 const limit = rateLimit({ max: 60, windowMs: 60000, message: 'طلبات كثيرة. انتظر دقيقة.' });
 specsRoutes.get('/specs/:app', limit, async (req, res) => {
   if (!/^\d{1,8}$/.test(req.params.app)) fail(404, 'ما لقينا هذي اللعبة.');
   const app = Number(req.params.app), old = get('SELECT * FROM specs WHERE app=?', app), had = old && JSON.parse(old.data);
-  if (old && Date.now() - old.at < (had.min.length ? MONTH : DAY)) return res.json(had);
+  if (old && had.demo !== undefined && Date.now() - old.at < (had.min.length ? MONTH : DAY)) return res.json(had);
   let data;
   try { data = await steamPage(app); } catch (e) { console.error('مواصفات Steam:', e.message); if (had) return res.json(had); fail(502, 'ما قدرنا نجيب المواصفات من Steam الحين.'); }
   run('INSERT INTO specs VALUES (?,?,?) ON CONFLICT DO UPDATE SET data=excluded.data, at=excluded.at', app, JSON.stringify(data), Date.now());

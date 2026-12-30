@@ -10,6 +10,7 @@ import os from 'node:os';
 import crypto from 'node:crypto';
 
 process.env.DATA_DIR ??= fs.mkdtempSync(path.join(os.tmpdir(), 'alaabak-enrich-'));
+const { seriesOf } = await import('../server/deals.js');
 const { steamPage } = await import('../server/steam-specs.js');
 const out = '_site', work = process.env.WORK_DIR ?? '_work', DAY = 86400000, now = Date.now();
 const read = (f) => JSON.parse(fs.readFileSync(f, 'utf8')), put = (f, d) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, JSON.stringify(d)); };
@@ -60,13 +61,14 @@ if (process.argv[2] === 'prepare') {
   const { games } = catalogue(), { ar, specs } = await published(), limit = Number(process.env.SPECS_LIMIT ?? 190), wait = Number(process.env.SPECS_WAIT ?? 1600);
   const rank = new Map((await freeApps()).map((a, i) => [a, i])), first = games.filter((g) => rank.has(g.app)).sort((a, b) => rank.get(a.app) - rank.get(b.app));
   let asked = 0, failed = 0;
-  for (const g of new Set([...first, ...games])) {
+  const picked = games.filter((g) => g.title && seriesOf(g.title));
+  for (const g of new Set([...picked, ...first, ...games])) {
     if (asked >= limit || failed >= 4) break;
-    const old = specs[g.id]; if (!g.app || (old && old.f !== undefined && now - old.t < (rank.has(g.app) || old.f ? 7 : old.min ? 90 : 14) * DAY)) continue;
+    const old = specs[g.id]; if (!g.app || (old && old.d !== undefined && now - old.t < (rank.has(g.app) || old.f ? 7 : old.min ? 90 : 14) * DAY)) continue;
     asked++;
     try {
       const p = await steamPage(g.app); failed = 0;
-      specs[g.id] = { t: now, f: p.free ? 1 : 0, ...(p.min.length && { min: p.min }), ...(p.rec.length && { rec: p.rec }) };
+      specs[g.id] = { t: now, f: p.free ? 1 : 0, d: p.demo ?? 0, ...(p.min.length && { min: p.min }), ...(p.rec.length && { rec: p.rec }) };
       if (p.about) ar[g.id] = [sum(g.summary, 8), p.about, 1];
     } catch (e) { failed++; console.error(e.message); if (e.status === 429 || e.status === 403) break; }
     await new Promise((r) => setTimeout(r, wait));
@@ -74,9 +76,10 @@ if (process.argv[2] === 'prepare') {
   for (const g of games) { const t = HAND[g.url?.split('/').pop()]; if (t) ar[g.id] = [sum(g.summary, 8), t, 1]; }
   const need = games.filter((g) => g.summary?.length > 15 && !(ar[g.id]?.[2] === 1 || ar[g.id]?.[0] === sum(g.summary, 8)));
   const free = [...new Set([...first, ...games])].filter((g) => specs[g.id]?.f === 1 && g.pc !== 0 && g.at <= now).map((g) => g.id).slice(0, 1000);
+  const demos = [...new Set([...picked, ...games])].filter((g) => specs[g.id]?.d && g.pc !== 0).map((g) => [g.id, specs[g.id].d]).slice(0, 300);
   const gifts = await epicGifts(games).catch((e) => { console.error('هدايا Epic:', e.message); return []; });
-  console.log(`مجانية: ${free.length}، من قائمة Steam عندنا: ${first.length} من ${rank.size}، هدايا: ${gifts.map((g) => g.title).join('، ')}`);
-  put(`${work}/state.json`, { ar, specs, free: { games: free, gifts } });
+  console.log(`مجانية: ${free.length}، من قائمة Steam عندنا: ${first.length} من ${rank.size}، تجريبية: ${demos.length}، هدايا: ${gifts.map((g) => g.title).join('، ')}`);
+  put(`${work}/state.json`, { ar, specs, free: { games: free, demos, gifts } });
   put(`${work}/pending.json`, need.slice(0, 15000).map((g) => ({ id: g.id, h: sum(g.summary, 8), text: g.summary })));
   console.log(`مواصفات جديدة: ${asked}، عندنا: ${Object.keys(specs).length}. باقي للترجمة: ${need.length} من ${games.length}`);
 } else {

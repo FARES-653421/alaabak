@@ -49,7 +49,7 @@ const pages = {
     return html`<div class="game mk">${cover(g.cover && img(g.cover, 'cover_big_2x'), g.title, true)}<div class="info"><h1 dir="auto">${g.title}</h1>
       <div class="buy">${g.pc === 0 ? html`<p class="note"><b>ما نزلت على الكمبيوتر للحين.</b> موجودة على بلايستيشن 5 وإكس بوكس بس.</p>` : ''}${g.stores.length ? html`<div class="row">${g.stores.map(store)}</div>` : html`<p>ما فيه رابط متجر لهذي اللعبة للحين.</p>`}${c.download ? html`<p class="small">تبغى تنزّلها وتشغّلها من مكان واحد؟ <a href="${c.download}">نزّل برنامج ألعابك</a></p>` : ''}</div>
       <dl class="facts"><dt>${g.at > Date.now() ? 'تنزل' : 'نزلت'}</dt><dd>${date(g.at)}</dd>${g.studio ? html`<dt>المطور</dt><dd><bdi>${g.studio}</bdi></dd>` : ''}${g.genres.length ? html`<dt>التصنيف</dt><dd>${g.genres.join('، ')}</dd>` : ''}</dl>${about({ ...g, ar: ar?.[1], arMachine: ar?.[2] !== 1 })}</div></div>
-      ${specs(sp)}
+      ${sp?.d && !sp.f ? html`<p style="margin-top:24px"><a class="btn" href="https://store.steampowered.com/app/${Number(sp.d)}/" target="_blank" rel="noopener">جرّبها مجانًا في Steam</a> <span class="small muted">نسخة تجريبية رسمية</span></p>` : ''}${specs(sp)}
       ${g.shots.length ? html`<section class="sec"><header><h2>صور من اللعبة</h2></header><div class="shots">${g.shots.map((s) => html`<img src="${img(s, 'screenshot_big')}" alt="" loading="lazy">`)}</div></section>` : ''}`;
   },
   async play(slug) {

@@ -1,4 +1,4 @@
-import { $, $$, about, loadSpecs, isPc, bar, installDialog, localGames, wireLocal, html, api, state, act, toast, go, refresh, release as tile, img, cover, date, number } from '../lib.js';
+import { fillPrices, priceBox, $, $$, about, loadSpecs, isPc, bar, installDialog, localGames, wireLocal, html, api, state, act, toast, go, refresh, release as tile, img, cover, date, number } from '../lib.js';
 
 const buy = (g) => g.stores.map((s, i) => html`<a class="btn ${i || state.local ? 'alt' : ''}" href="${s.url}" target="_blank" rel="noopener">${g.at > Date.now() || !isPc(g) ? 'صفحتها' : 'احصل عليها'} في ${s.name}</a>`);
 
@@ -47,8 +47,8 @@ export async function release({ id }) {
     title: g.title,
     html: html`<div class="game mk">${cover(g.cover && img(g.cover, 'cover_big_2x'), g.title, true)}
       <div class="info"><h1 dir="auto">${g.title}</h1>
-        <div class="buy"><div id="pc"></div>${isPc(g) ? '' : html`<p class="note"><b>ما نزلت على الكمبيوتر للحين.</b> موجودة على بلايستيشن 5 وإكس بوكس بس. أول ما تنزل نسخة الكمبيوتر الرسمية تتحدّث هذي الصفحة لحالها. أي موقع يعطيك تنزيل لها على الكمبيوتر الحين لا تثق فيه.</p>`}${g.stores.length ? html`<div class="row">${buy(g)}</div><p class="small muted">${g.free ? 'تنزيلها من المتجر الرسمي.' : isPc(g) ? 'السعر والدفع والتنزيل في المتجر نفسه.' : 'صفحات رسمية للأجهزة.'}</p>` : html`<p>ما فيه رابط متجر لهذي اللعبة للحين.</p>`}
-          <div class="row">${mine === 'own' ? html`<button class="btn alt" data-k="">شيلها من مكتبتك</button>` : html`${out ? html`<button class="btn alt" data-k="own">عندي اللعبة، أضفها لمكتبتي</button>` : ''}<button class="btn alt" data-k="${mine === 'wish' ? '' : 'wish'}">${mine === 'wish' ? 'شيلها من الأمنيات' : 'أضف للأمنيات'}</button>`}</div></div>
+        <div class="buy"><div id="pc"></div><div id="demo"></div>${priceBox(g)}${isPc(g) ? '' : html`<p class="note"><b>ما نزلت على الكمبيوتر للحين.</b> موجودة على بلايستيشن 5 وإكس بوكس بس. أول ما تنزل نسخة الكمبيوتر الرسمية تتحدّث هذي الصفحة لحالها. أي موقع يعطيك تنزيل لها على الكمبيوتر الحين لا تثق فيه.</p>`}${g.stores.length ? html`<div class="row">${buy(g)}</div><p class="small muted">${g.free ? 'تنزيلها من المتجر الرسمي.' : isPc(g) ? 'السعر والدفع والتنزيل في المتجر نفسه.' : 'صفحات رسمية للأجهزة.'}</p>` : html`<p>ما فيه رابط متجر لهذي اللعبة للحين.</p>`}
+          <div class="row">${mine === 'own' ? html`<button class="btn alt" data-k="">شيلها من مكتبتك</button>` : html`${out ? html`<button class="btn alt" data-k="own">عندي اللعبة، أضفها لمكتبتي</button>` : ''}<button class="btn alt" data-k="${mine === 'wish' ? '' : 'wish'}">${mine === 'wish' ? 'شيلها من الأمنيات' : 'أضف للأمنيات ونبّهني إذا نزل سعرها'}</button>`}</div></div>
         <dl class="facts"><dt>${out ? 'نزلت' : 'تنزل'}</dt><dd>${date(g.at)}</dd>${g.studio ? html`<dt>المطور</dt><dd><bdi>${g.studio}</bdi></dd>` : ''}${g.genres.length ? html`<dt>التصنيف</dt><dd>${g.genres.join('، ')}</dd>` : ''}</dl>
         ${about(g)}</div></div>
       <div id="specs"></div>
@@ -56,7 +56,12 @@ export async function release({ id }) {
       <p class="small muted" style="margin-top:28px">المعلومات والصور من <a href="${g.url}" target="_blank" rel="noopener">IGDB.com</a></p>`,
     ready(root) {
       const app = g.stores.find((s) => s.app)?.app, box = $('#pc', root);
-      loadSpecs($('#specs', root), app);
+      fillPrices(root);
+      loadSpecs($('#specs', root), app, undefined, (s) => {
+        const d = $('#demo', root); if (!s.demo || g.free) return;
+        d.innerHTML = state.local ? html`<button class="btn" id="try">جرّبها مجانًا</button><p class="small muted" style="margin-top:8px">نسخة تجريبية رسمية، فيها جزء من اللعبة. تنزل من Steam لأي حساب.</p>` : html`<a class="btn" href="https://store.steampowered.com/app/${Number(s.demo)}/" target="_blank" rel="noopener">جرّبها مجانًا في Steam</a>`;
+        const b = $('#try', d); if (b) b.onclick = () => act(b, () => installDialog(s.demo, `${g.title} (تجريبية)`, g.cover && img(g.cover, 'cover_big_2x')));
+      });
       if (state.local && out && !app) localGames().then((pc) => { const m = pc.games.find((x) => x.release === g.id); if (m && box.isConnected) { box.innerHTML = html`<button class="btn" data-launch="${m.id}">شغّلها</button>`; wireLocal(box); } });
       if (state.local && app && out) {
         let last;

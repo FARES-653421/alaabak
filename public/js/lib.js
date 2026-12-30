@@ -91,6 +91,21 @@ export const tape = (g) => gcard({ href: paths.game(g.slug), src: g.cover, title
 // ألعاب السوق (صورها من IGDB)
 export const img = (id, size) => `https://images.igdb.com/igdb/image/upload/t_${size}/${id}.jpg`;
 export const isPc = (g) => g.pc !== false && g.pc !== 0;
+const steamApp = (g) => new Raw(String(g.stores?.find((s) => /^\d{1,8}$/.test(s.app ?? ''))?.app ?? ''));
+// السعر يتعبّى بعد ما تفتح الصفحة
+const tag = (p) => html`${p.off ? html`<s>${money(p.price)}</s> ` : ''}<b>${money(p.final)}</b>${p.off ? html` <span class="off">خصم ${p.off}%</span>` : ''}`;
+export const priceBox = (g) => (g.free || !String(steamApp(g)) ? '' : html`<span class="price" data-price="${steamApp(g)}"></span>`);
+export async function fillPrices(root) {
+  const boxes = $$('[data-price]:empty', root); if (!boxes.length) return;
+  const p = await api(`/prices?apps=${[...new Set(boxes.map((b) => b.dataset.price))].join(',')}`).catch(() => ({}));
+  for (const b of boxes) if (p[b.dataset.price]) { b.innerHTML = tag(p[b.dataset.price]); b.title = 'السعر في Steam، المتجر السعودي'; }
+}
+// بطاقة لعبة مع سعرها، وزر تشغيل أو تنزيل إذا هي عندك
+export const releaseOwn = (g, pc) => {
+  const app = String(steamApp(g)), here = pc?.games?.find((x) => x.id === app || x.release === g.id), mine = !here && app && pc?.owned?.some((x) => x.id === app);
+  return gcard({ href: paths.release(g.id), src: g.cover && img(g.cover, 'cover_big_2x'), title: g.title, meta: here ? html`<b class="free">عندك ومثبّتة</b>` : mine ? html`<b class="free">في حسابك</b>` : html`${g.at > Date.now() ? 'تنزل ' : ''}${date(g.at)}<br>${g.free ? html`<b class="free">مجانية</b>` : priceBox(g)}`,
+    action: here ? round('play', new Raw(`data-launch="${lid(here)}"`), `شغّل ${g.title}`) : mine ? round('get', new Raw(`data-install="${app}"`), `نزّل ${g.title}`) : '' });
+};
 export const release = (g) => gcard({ href: paths.release(g.id), src: g.cover && img(g.cover, 'cover_big_2x'), title: g.title, meta: isPc(g) ? html`${g.free ? html`<b class="free">مجانية</b> ` : ''}${date(g.at)}${g.stores.length ? html`<br><bdi>${g.stores.slice(0, 2).map((s) => s.name).join('، ')}</bdi>` : ''}` : 'بلايستيشن 5 وإكس بوكس بس' });
 
 // وصف اللعبة بالعربي، والأصل تحته لمن يبغاه
@@ -104,7 +119,7 @@ export const specs = (s, title = 'مواصفات تشغيل اللعبة') => {
   return html`<section class="sec specs"><header><h2>${title}</h2></header><div class="panel scroll"><table><thead><tr><th></th><th>الحد الأدنى</th>${rec.length ? html`<th>الموصى بها</th>` : ''}</tr></thead><tbody>${names.map((n) => html`<tr><th scope="row">${n}</th><td dir="auto">${of(min, n) || 'ما ذكروه'}</td>${rec.length ? html`<td dir="auto">${of(rec, n) || 'ما ذكروه'}</td>` : ''}</tr>`)}</tbody></table></div>${notes.length ? html`<p class="small muted">${notes.join('. ')}.</p>` : ''}<p class="small muted">المواصفات من صفحة اللعبة في Steam.</p></section>`;
 };
 // يعبّي المواصفات بعد ما تفتح الصفحة، عشان ما تتأخر
-export const loadSpecs = (box, app, title) => { if (box && app) api(`/specs/${Number(app)}`).then((s) => { if (box.isConnected) box.innerHTML = specs(s, title); }, () => {}); };
+export const loadSpecs = (box, app, title, also) => { if (box && app) api(`/specs/${Number(app)}`).then((s) => { if (box.isConnected) { box.innerHTML = specs(s, title); also?.(s); } }, () => {}); };
 
 // ألعاب بلايستيشن القديمة
 // pc: ألعاب جهازه من Steam. المثبّتة تشتغل، واللي في حسابه تنزل، والباقي يروح لمتجرها الرسمي

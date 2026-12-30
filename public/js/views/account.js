@@ -1,4 +1,4 @@
-import { $, $$, swap, bar, removeButton, wireRemove, steamOpen, localGames, liveGames, localTile, wireLocal, syncState, release, html, api, state, act, toast, go, refresh, price, tape, money, date, empty } from '../lib.js';
+import { fillPrices, releaseOwn, $, $$, swap, bar, removeButton, wireRemove, steamOpen, localGames, liveGames, localTile, wireLocal, syncState, release, html, api, state, act, toast, go, refresh, price, tape, money, date, empty } from '../lib.js';
 
 const nextPath = (query) => { const n = query.get('next') ?? '/'; return /^\/(?![/\\])/.test(n) ? n : '/'; };
 function authPage({ title, button, path, fields, other }) {
@@ -40,8 +40,8 @@ export async function cart() {
 export async function wishlist() {
   const d = await api('/wishlist');
   return {
-    html: html`<h1 style="margin-bottom:20px">الأمنيات</h1>${d.releases.length ? html`<div class="grid" style="margin-bottom:32px">${d.releases.map(release)}</div>` : ''}${d.games.length ? html`<div class="panel">${d.games.map((g) => item(g, html`<a class="btn sm" href="/game/${g.slug}">افتح صفحتها</a><button class="link" data-rm="${g.slug}">احذف</button>`))}</div>` : d.releases.length ? '' : empty('ما عندك أمنيات للحين', 'احفظ أي لعبة ناوي عليها، وارجع لها إذا نزل سعرها.', '/browse', 'تصفّح الألعاب')}`,
-    ready: (root) => remover(root, 'wishlist', 'انشالت من الأمنيات.'),
+    html: html`<h1 style="margin-bottom:20px">الأمنيات</h1>${d.releases.length ? html`<div class="grid" style="margin-bottom:32px">${d.releases.map((g) => releaseOwn(g))}</div>` : ''}${d.games.length ? html`<div class="panel">${d.games.map((g) => item(g, html`<a class="btn sm" href="/game/${g.slug}">افتح صفحتها</a><button class="link" data-rm="${g.slug}">احذف</button>`))}</div>` : d.releases.length ? '' : empty('ما عندك أمنيات للحين', 'احفظ أي لعبة ناوي عليها، وارجع لها إذا نزل سعرها.', '/browse', 'تصفّح الألعاب')}`,
+    ready: (root) => { remover(root, 'wishlist', 'انشالت من الأمنيات.'); fillPrices(root); },
   };
 }
 

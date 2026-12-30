@@ -32,6 +32,8 @@ jobs:
           if ($q.min.Count -lt 4) { throw 'المواصفات ما وصلت' }
           $w = Invoke-RestMethod "$u/api/free"; Write-Host "free $($w.games.Count): $(($w.games | Select-Object -First 8).title -join ', ') | gifts: $($w.gifts.title -join ', ')"
           if ($w.games.Count -lt 5) { throw 'الألعاب المجانية ما وصلت' }
+          foreach ($k in 'god-of-war','uncharted','resident-evil') { $x = Invoke-RestMethod "$u/api/series/$k"; $apps = ($x.pc.stores | Where-Object app | Select-Object -First 30).app -join ','; $pr = Invoke-RestMethod "$u/api/prices?apps=$apps"; $np = @($pr.PSObject.Properties).Count; Write-Host "series $k pc=$($x.pc.Count) old=$($x.old.Count) prices=$np :: $(($x.pc | Select-Object -First 12).title -join ' | ')"; if (!$x.pc.Count -or !$np) { throw 'السلسلة أو أسعارها ناقصة' } }
+          $dm = Invoke-RestMethod "$u/api/specs/2050650"; Write-Host "demo $($dm.demo), demos $($w.demos.Count): $(($w.demos | Select-Object -First 8).title -join ' | ')"; if (!$dm.demo) { throw 'النسخة التجريبية ما طلعت' }
           $n = 0; foreach ($g in ($r.releases + $r.games | Where-Object { $_ })) { $d = Invoke-RestMethod "$u/api/releases/$($g.id)"; $d = if ($d.game) { $d.game } elseif ($d.release) { $d.release } else { $d }; if ($d.ar) { if (!$n) { Write-Host "arabic $($d.title): $($d.ar)" }; $n++ } }; Write-Host "arabic $n"
           if (!$n) { throw 'الوصف العربي ما وصل' }
           if ($me.user) { throw 'ينفتح بدون مفتاح النافذة' }
