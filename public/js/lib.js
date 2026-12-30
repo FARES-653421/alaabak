@@ -43,9 +43,9 @@ function findCover(id, title) {
 document.addEventListener('error', async (e) => {
   const i = e.target;
   if (!i.matches?.('.cover img')) return;
-  const box = i.parentElement, id = i.getAttribute('src').match(/^\/api\/local\/cover\/(\d+)$/)?.[1];
+  const box = i.parentElement, id = i.getAttribute('src').match(/^\/api\/local\/(?:cover|wide)\/([\w-]+)$/)?.[1];
   i.remove();
-  const src = id && await findCover(id, $('span', box).textContent);
+  const src = id && await findCover(id, $('span', box).textContent || box.closest('button')?.querySelector('b, bdi')?.textContent || '');
   if (src && box.isConnected) { const n = new Image(); n.alt = ''; n.src = src; box.append(n); }
 }, true);
 document.addEventListener('load', (e) => { const i = e.target; if (i.matches?.('.cover img') && i.src.includes('/api/local/') && i.naturalWidth > i.naturalHeight) i.parentElement.classList.add('wide'); }, true);
@@ -77,6 +77,12 @@ const ICON = { play: 'M8 5v14l11-7z', shop: 'M7 8V7a5 5 0 0 1 10 0v1h3l-1 13H5L4
 export const icon = (n) => html`<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="${ICON[n]}"/></svg>`;
 // الغلاف: صورة اللعبة نفسها. لو ما لها صورة يطلع اسمها مكانها
 export const cover = (src, title, eager) => html`<div class="cover"><span dir="auto" aria-hidden="true">${title}</span>${src ? html`<img src="${src}" alt="" ${eager ? '' : 'loading=lazy'}>` : ''}</div>`;
+// أيقونات القائمة، خطوط مرسومة هنا
+const LINES = {
+  home: 'M4 11l8-7 8 7v9h-5v-6H9v6H4z', gift: 'M4 11h16v9H4zM3 7h18v4H3zM12 7v13M12 7c-2-5-7-4-5 0M12 7c2-5 7-4 5 0', spark: 'M12 3l2.200 6.800L21 12l-6.800 2.200L12 21l-2.200-6.800L3 12l6.800-2.200z', shelf: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',
+  down: 'M12 4v11M7 11l5 5 5-5M4 20h16', heart: 'M12 20C5 15 3 11 4 8c1.300-3.500 6-3.500 8 0 2-3.500 6.700-3.500 8 0 1 3-1 7-8 12z', disc: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 9.500a2.500 2.500 0 1 0 0 5 2.500 2.500 0 0 0 0-5z', pad: 'M7 7h10c3 0 4 4 4.500 8 .200 3-2.500 3-4 1l-1.500-2H8l-1.500 2c-1.500 2-4.200 2-4-1C3 11 4 7 7 7zM8 9.500v3M6.500 11h3M16 11h.01', cart: 'M4 5h2l2 10h9l2-7H7M9 19h.01M16 19h.01', user: 'M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM5 20c1-5 13-5 14 0',
+};
+export const line = (n) => html`<svg class="ln" viewBox="0 0 24 24" width="21" height="21" aria-hidden="true"><path d="${LINES[n]}"/></svg>`;
 const gcard = ({ href, src, title, meta, action }) => html`<article class="gcard">${href ? html`<a href="${href}" aria-label="${title}">${cover(src, title)}</a>` : cover(src, title)}
   <div class="under"><div class="words"><h3 dir="auto" title="${title}">${href ? html`<a href="${href}" tabindex="-1">${title}</a>` : title}</h3><div class="small muted">${meta}</div></div>${action ?? ''}</div></article>`;
 const round = (kind, attr, label) => html`<button class="round ${kind}" ${attr} title="${label}" aria-label="${label}">${icon(kind)}</button>`;
@@ -85,7 +91,7 @@ export const tape = (g) => gcard({ href: paths.game(g.slug), src: g.cover, title
 // ألعاب السوق (صورها من IGDB)
 export const img = (id, size) => `https://images.igdb.com/igdb/image/upload/t_${size}/${id}.jpg`;
 export const isPc = (g) => g.pc !== false && g.pc !== 0;
-export const release = (g) => gcard({ href: paths.release(g.id), src: g.cover && img(g.cover, 'cover_big_2x'), title: g.title, meta: isPc(g) ? html`${date(g.at)}${g.stores.length ? html`<br><bdi>${g.stores.slice(0, 2).map((s) => s.name).join('، ')}</bdi>` : ''}` : 'بلايستيشن 5 وإكس بوكس بس' });
+export const release = (g) => gcard({ href: paths.release(g.id), src: g.cover && img(g.cover, 'cover_big_2x'), title: g.title, meta: isPc(g) ? html`${g.free ? html`<b class="free">مجانية</b> ` : ''}${date(g.at)}${g.stores.length ? html`<br><bdi>${g.stores.slice(0, 2).map((s) => s.name).join('، ')}</bdi>` : ''}` : 'بلايستيشن 5 وإكس بوكس بس' });
 
 // وصف اللعبة بالعربي، والأصل تحته لمن يبغاه
 export const about = (g) => (g.ar ? html`<div class="prose"><p dir="rtl">${g.ar}</p>${g.summary ? html`<details class="orig"><summary>${g.arMachine ? 'ترجمة آلية، شف النص الأصلي' : 'النص الأصلي بالإنجليزي'}</summary><p dir="auto">${g.summary}</p></details>` : ''}</div>` : g.summary ? html`<p class="prose" dir="auto">${g.summary}</p>` : '');
@@ -130,8 +136,14 @@ export const localGames = async () => {
   for (const id of remember(d)) toast(`خلص تنزيل ${d.games.find((g) => g.id === id).title}.`);
   return d;
 };
-export const localTile = (g, install) => gcard({ src: g.cover, title: g.title, meta: install ? 'في حسابك' : g.lastPlayed ? `لعبتها ${date(g.lastPlayed)}` : 'ما لعبتها للحين',
-  action: install ? round('get', new Raw(`data-install="${Number(g.id)}"`), `نزّل ${g.title}`) : round('play', new Raw(`data-launch="${Number(g.id)}"`), `شغّل ${g.title}`) });
+// رقم Steam، أو gog- ورقمها
+const lid = (g) => new Raw(String(g.id).match(/^(?:gog-)?\d{1,20}$/)?.[0] ?? '0');
+const localArt = (g) => (g.art ? img(g.art, 'cover_big_2x') : g.cover ?? `/api/local/cover/${lid(g)}`);
+// بطاقة «تابع اللعب»: صورة اللعبة العريضة، والغلاف واسمها فوقها
+export const wideTile = (g) => html`<article class="wcard"><button data-launch="${lid(g)}" aria-label="شغّل ${g.title}"><span class="cover back"><span></span><img src="${g.from ? localArt(g) : `/api/local/wide/${lid(g)}`}" alt=""></span><span class="cover front"><span aria-hidden="true"></span><img src="${localArt(g)}" alt=""></span><span class="wtxt"><b dir="auto">${g.title}</b><span class="small">${g.lastPlayed ? `لعبتها ${date(g.lastPlayed)}` : 'ما لعبتها للحين'}${g.from ? ` · ${g.from}` : ''}</span></span><span class="go">${icon('play')}</span></button></article>`;
+export const quickTile = (g) => html`<button class="quick" data-launch="${lid(g)}" title="شغّل ${g.title}"><span class="cover"><span></span><img src="${localArt(g)}" alt=""></span><bdi>${g.title}</bdi></button>`;
+export const localTile = (g, install) => gcard({ src: localArt(g), title: g.title, meta: install ? 'في حسابك' : g.lastPlayed ? `لعبتها ${date(g.lastPlayed)}` : 'ما لعبتها للحين',
+  action: install ? round('get', new Raw(`data-install="${Number(g.id)}"`), `نزّل ${g.title}`) : round('play', new Raw(`data-launch="${lid(g)}"`), `شغّل ${g.title}`) });
 export const gig = (b) => (b >= 1073741824 ? `${(b / 1073741824).toFixed(b < 107374182400 ? 2 : 1).replace(/\.?0+$/, '')} جيجا` : `${number(b ? Math.max(1, Math.round(b / 1048576)) : 0)} ميجا`);
 // السرعة من عدد البايتات اللي وصلت في آخر 10 ثواني
 const track = new Map();
@@ -211,7 +223,7 @@ export const steamOpen = (b, path, msg) => act(b, async () => { await api(`/loca
 export function wireLocal(root) {
   for (const b of $$('[data-emu]', root)) b.onclick = () => act(b, async () => { await api(`/local/emulator/${b.dataset.emu}/play`, { method: 'POST' }); toast('المحاكي يفتح الحين…'); await new Promise((ok) => setTimeout(ok, 3000)); });
   for (const b of $$('[data-install]', root)) b.onclick = () => act(b, () => installDialog(b.dataset.install, $('h3', b.closest('.gcard')).textContent, $('.cover img', b.closest('.gcard'))?.getAttribute('src')));
-  for (const b of $$('[data-launch]', root)) b.onclick = () => act(b, async () => { const r = await api(`/local/launch/${b.dataset.launch}`, { method: 'POST' }); toast(`Steam يشغّل ${r.title}…`); await new Promise((ok) => setTimeout(ok, 3000)); });
+  for (const b of $$('[data-launch]', root)) b.onclick = () => act(b, async () => { const r = await api(`/local/launch/${b.dataset.launch}`, { method: 'POST' }); toast(r.from ? `${r.from} يشغّل ${r.title}…` : `تشتغل الحين: ${r.title}`); await new Promise((ok) => setTimeout(ok, 3000)); });
 }
 export const empty = (title, text, href, label) => html`<div class="empty"><h2>${title}</h2><p class="muted">${text}</p><a class="btn" href="${href}">${label}</a></div>`;
 

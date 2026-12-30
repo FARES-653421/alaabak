@@ -29,7 +29,7 @@ export async function steamPage(app) {
   const r = await fetch(`${URL_}?appids=${app}&l=arabic&filters=basic`, { signal: AbortSignal.timeout(15000), headers: { 'Accept-Language': 'ar' } });
   if (!r.ok) throw Object.assign(new Error(`Steam HTTP ${r.status}`), { status: r.status });
   const d = (await r.json())?.[app], x = d?.success ? d.data : null, about = plain(String(x?.short_description ?? '')).slice(0, 1200);
-  return { min: parseSpecs(x?.pc_requirements?.minimum), rec: parseSpecs(x?.pc_requirements?.recommended), about: arabic(about) > 25 ? about : null };
+  return { min: parseSpecs(x?.pc_requirements?.minimum), rec: parseSpecs(x?.pc_requirements?.recommended), about: arabic(about) > 25 ? about : null, free: x?.type === 'game' && x.is_free === true };
 }
 export const specsRoutes = Router();
 const limit = rateLimit({ max: 60, windowMs: 60000, message: 'طلبات كثيرة. انتظر دقيقة.' });

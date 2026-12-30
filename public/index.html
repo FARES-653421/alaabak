@@ -11,11 +11,14 @@
 <link rel="stylesheet" href="/css/app.css">
 <script type="module" src="/js/app.js"></script>
 </head>
-<body>
+<body class="app">
 <a class="skip" href="#main">روح للمحتوى</a>
-<header id="top" class="top"></header>
+<header id="top" class="side"></header>
+<div class="page">
+<form id="find" class="find" role="search"><input type="search" name="q" aria-label="ابحث عن لعبة" placeholder="ابحث عن لعبة"><kbd id="hot" hidden>Ctrl F</kbd></form>
 <main id="main" tabindex="-1"></main>
 <footer class="foot"><p><b>ألعابك</b> متجر ألعاب عربي. بيانات ألعاب السوق من <a href="https://www.igdb.com/" target="_blank" rel="noopener">IGDB.com</a>.</p><nav aria-label="روابط"><a href="/browse">كل الألعاب</a><a href="/developer">انشر لعبتك</a><button id="install" class="link" hidden>ثبّت البرنامج على جهازك</button><button id="motion" class="link"></button></nav></footer>
+</div>
 <a id="mini" class="mini" href="/downloads" hidden></a>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 <noscript>الموقع يحتاج JavaScript عشان يشتغل.</noscript>

@@ -13,6 +13,7 @@ import { get } from './db.js';
 import { ownedGames, steamDepots, steamFolder, steamName, steamSize } from './steam-owned.js';
 import { measure } from './steam-progress.js';
 import { freeRoutes } from './free.js';
+import { gogGames, launchGog } from './gog.js';
 import { emulatorRoutes } from './emulator.js';
 import { SHELLS } from './catalog.js';
 
@@ -87,14 +88,16 @@ async function openSteam(url) {
   });
 }
 
+// الصورة العريضة لبطاقة «تابع اللعب»
+const WIDE = [/library_hero(?!.*blur).*\.jpg$/i, /header.*\.jpg$/i];
 // الأغلفة من ذاكرة Steam المحلية. مكانها يختلف بين النسخ، فنجرّب الشكلين
 const ART = [/library_600x900.*\.jpg$/i, /library_capsule.*\.jpg$/i, /header.*\.jpg$/i];
-function coverFile(dir, id) {
+function coverFile(dir, id, kinds = ART) {
   const cache = path.join(dir, 'appcache/librarycache');
   let files = [];
   try { files = fs.readdirSync(path.join(cache, id), { recursive: true }).map((f) => path.join(cache, id, f)); } catch { /* الشكل القديم */ }
-  files.push(...['library_600x900.jpg', 'header.jpg'].map((n) => path.join(cache, `${id}_${n}`)).filter((f) => fs.existsSync(f)));
-  for (const re of ART) { const hit = files.find((f) => re.test(f) && !/blur/i.test(f)); if (hit) return hit; }
+  files.push(...['library_600x900.jpg', 'library_hero.jpg', 'header.jpg'].map((n) => path.join(cache, `${id}_${n}`)).filter((f) => fs.existsSync(f)));
+  for (const re of kinds) { const hit = files.find((f) => re.test(f) && !/blur/i.test(f)); if (hit) return hit; }
 }
 
 export const localRoutes = Router();
@@ -106,22 +109,25 @@ localRoutes.get('/games', async (_req, res) => {
   for (const g of list) if (/^appid_\d+$/.test(g.title)) g.title = steamName(g.id) ?? g.title;
   const pending = await downloads(list);
   for (const g of [...list, ...pending]) delete g.lib;
-  res.json({ steam: !!(await findSteam()), games: list.filter((g) => g.installed), downloads: pending,
+  const gog = await gogGames().catch((e) => { console.error('GOG:', e.message); return []; });
+  res.json({ steam: !!dir, games: [...list.filter((g) => g.installed), ...gog].sort((a, b) => b.lastPlayed - a.lastPlayed), downloads: pending,
     // على الحساب وما هي مثبّتة
     owned: owned.filter((g) => !here.has(g.id)).sort((a, b) => a.title.localeCompare(b.title)).map((g) => ({ ...g, shell: SHELLS[g.id % SHELLS.length], cover: `/api/local/cover/${g.id}` })) });
 });
 // خفيف، للقراءة كل ثانية
 localRoutes.get('/progress', async (_req, res) => { const list = await downloads(); for (const g of list) delete g.lib; res.json({ downloads: list }); });
-localRoutes.get('/cover/:id', async (req, res) => {
-  const dir = await findSteam(), file = dir && /^\d+$/.test(req.params.id) && coverFile(dir, req.params.id);
+localRoutes.get('/:kind/:id', async (req, res, next) => {
+  if (!['cover', 'wide'].includes(req.params.kind)) return next();
+  const dir = await findSteam(), file = dir && /^\d+$/.test(req.params.id) && coverFile(dir, req.params.id, req.params.kind === 'wide' ? WIDE : ART);
   if (!file) return res.status(404).end();
   res.set('Cache-Control', 'private, max-age=86400').type('jpg').send(fs.readFileSync(file));
 });
 localRoutes.post('/launch/:id', async (req, res) => {
+  if (/^gog-\d{1,20}$/.test(req.params.id)) return res.json({ ok: true, title: await launchGog(req.params.id) });
   const game = (await installedGames()).find((g) => g.id === req.params.id);
   if (!game) fail(404, 'اللعبة مو مثبّتة على هذا الجهاز.');
   await openSteam(`steam://rungameid/${game.id}`);
-  res.json({ ok: true, title: game.title });
+  res.json({ ok: true, title: game.title, from: 'Steam' });
 });
 /*
   التنزيل المباشر بدون نافذة Steam:

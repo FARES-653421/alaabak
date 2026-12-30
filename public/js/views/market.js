@@ -2,13 +2,22 @@ import { $, $$, about, loadSpecs, isPc, bar, installDialog, localGames, wireLoca
 
 const buy = (g) => g.stores.map((s, i) => html`<a class="btn ${i || state.local ? 'alt' : ''}" href="${s.url}" target="_blank" rel="noopener">${g.at > Date.now() || !isPc(g) ? 'صفحتها' : 'احصل عليها'} في ${s.name}</a>`);
 
-// واجهة المتجر: أبرز الألعاب اللي نزلت آخر شهر ونص
-const big = (g) => html`<img src="${img(g.shot, 'screenshot_big')}" alt=""><div class="txt"><h1 dir="auto">${g.title}</h1><p class="small">نزلت ${date(g.at)}${isPc(g) ? '' : ' على بلايستيشن 5 وإكس بوكس'}</p><p class="small clamp" dir="auto">${g.ar || g.summary}</p><a class="btn" href="/release/${g.id}">صفحة اللعبة</a></div>`;
-let shown = [];
-export const spotlight = (games) => { shown = games; return games.length ? html`<section class="spot" aria-label="أبرز الجديد"><div class="big">${big(games[0])}</div><div class="pick">${games.map((g, i) => html`<button data-i="${i}" aria-pressed="${i === 0}" aria-label="${g.title}"><img src="${img(g.cover, 'cover_small')}" alt=""><span dir="auto">${g.title}</span></button>`)}</div></section>` : ''; };
+// الواجهة الكبيرة: تتبدّل لحالها كل 9 ثواني، وتوقف لما تحط الماوس عليها أو توقف الحركة
+const big = (g, pc) => {
+  const app = g.stores.find((s) => s.app)?.app, has = pc.games.some((x) => x.id === app || x.release === g.id);
+  return html`<img src="${img(g.shot, '1080p')}" alt=""><div class="txt"><p class="tags">${g.free ? html`<span class="tag go">مجانية</span>` : ''}${g.genres.slice(0, 3).map((x) => html`<span>${x}</span>`)}</p><h1 dir="auto">${g.title}</h1><p class="small muted">${g.at > Date.now() ? 'تنزل' : 'نزلت'} ${date(g.at)}${isPc(g) ? '' : ' على بلايستيشن 5 وإكس بوكس'}</p><p class="clamp" dir="auto">${g.ar || g.summary}</p>
+    <div class="row">${has ? html`<button class="btn" data-launch="${pc.games.find((x) => x.id === app || x.release === g.id).id}">شغّلها</button>` : g.free && app && state.local ? html`<button class="btn" data-free="${app}">ثبّتها مجانًا</button>` : ''}<a class="btn ${has || (g.free && app && state.local) ? 'alt' : ''}" href="/release/${g.id}">صفحة اللعبة</a></div></div>`;
+};
+let shown = [], mineNow = { games: [] };
+export const spotlight = (games, pc) => { shown = games; mineNow = pc; return games.length ? html`<section class="spot" aria-label="أبرز الألعاب"><div class="big">${big(games[0], pc)}</div><div class="pick">${games.map((g, i) => html`<button data-i="${i}" aria-pressed="${i === 0}" aria-label="${g.title}"><img src="${img(g.shot, 'screenshot_med')}" alt=""><span dir="auto">${g.title}</span><i></i></button>`)}</div></section>` : ''; };
+export const installFree = (b, app, g) => act(b, () => installDialog(app, g.title, g.cover && img(g.cover, 'cover_big_2x')));
 spotlight.wire = (root) => {
-  const buttons = $$('.spot .pick button', root);
-  for (const b of buttons) b.onclick = () => { $('.spot .big', root).innerHTML = big(shown[b.dataset.i]); for (const x of buttons) x.setAttribute('aria-pressed', x === b); };
+  const box = $('.spot', root); if (!box) return;
+  const buttons = $$('.pick button', box); let at = 0;
+  const wire = () => { wireLocal($('.big', box)); const f = $('[data-free]', box); if (f) f.onclick = () => installFree(f, f.dataset.free, shown[at]); };
+  const show = (i) => { at = i; $('.big', box).innerHTML = big(shown[i], mineNow); buttons.forEach((x, n) => x.setAttribute('aria-pressed', n === i)); wire(); };
+  for (const b of buttons) { b.onclick = () => show(Number(b.dataset.i)); $('i', b).addEventListener('animationend', () => show((at + 1) % shown.length)); }
+  wire();
 };
 
 export async function list({ query }) {
@@ -38,7 +47,7 @@ export async function release({ id }) {
     title: g.title,
     html: html`<div class="game mk">${cover(g.cover && img(g.cover, 'cover_big_2x'), g.title, true)}
       <div class="info"><h1 dir="auto">${g.title}</h1>
-        <div class="buy"><div id="pc"></div>${isPc(g) ? '' : html`<p class="note"><b>ما نزلت على الكمبيوتر للحين.</b> موجودة على بلايستيشن 5 وإكس بوكس بس. أول ما تنزل نسخة الكمبيوتر الرسمية تتحدّث هذي الصفحة لحالها. أي موقع يعطيك تنزيل لها على الكمبيوتر الحين لا تثق فيه.</p>`}${g.stores.length ? html`<div class="row">${buy(g)}</div><p class="small muted">${isPc(g) ? 'السعر والدفع والتنزيل في المتجر نفسه.' : 'صفحات رسمية للأجهزة.'}</p>` : html`<p>ما فيه رابط متجر لهذي اللعبة للحين.</p>`}
+        <div class="buy"><div id="pc"></div>${isPc(g) ? '' : html`<p class="note"><b>ما نزلت على الكمبيوتر للحين.</b> موجودة على بلايستيشن 5 وإكس بوكس بس. أول ما تنزل نسخة الكمبيوتر الرسمية تتحدّث هذي الصفحة لحالها. أي موقع يعطيك تنزيل لها على الكمبيوتر الحين لا تثق فيه.</p>`}${g.stores.length ? html`<div class="row">${buy(g)}</div><p class="small muted">${g.free ? 'تنزيلها من المتجر الرسمي.' : isPc(g) ? 'السعر والدفع والتنزيل في المتجر نفسه.' : 'صفحات رسمية للأجهزة.'}</p>` : html`<p>ما فيه رابط متجر لهذي اللعبة للحين.</p>`}
           <div class="row">${mine === 'own' ? html`<button class="btn alt" data-k="">شيلها من مكتبتك</button>` : html`${out ? html`<button class="btn alt" data-k="own">عندي اللعبة، أضفها لمكتبتي</button>` : ''}<button class="btn alt" data-k="${mine === 'wish' ? '' : 'wish'}">${mine === 'wish' ? 'شيلها من الأمنيات' : 'أضف للأمنيات'}</button>`}</div></div>
         <dl class="facts"><dt>${out ? 'نزلت' : 'تنزل'}</dt><dd>${date(g.at)}</dd>${g.studio ? html`<dt>المطور</dt><dd><bdi>${g.studio}</bdi></dd>` : ''}${g.genres.length ? html`<dt>التصنيف</dt><dd>${g.genres.join('، ')}</dd>` : ''}</dl>
         ${about(g)}</div></div>
@@ -48,14 +57,15 @@ export async function release({ id }) {
     ready(root) {
       const app = g.stores.find((s) => s.app)?.app, box = $('#pc', root);
       loadSpecs($('#specs', root), app);
+      if (state.local && out && !app) localGames().then((pc) => { const m = pc.games.find((x) => x.release === g.id); if (m && box.isConnected) { box.innerHTML = html`<button class="btn" data-launch="${m.id}">شغّلها</button>`; wireLocal(box); } });
       if (state.local && app && out) {
         let last;
         const paint = async () => {
-          const pc = await localGames(), has = pc.games.find((x) => x.id === app), dl = pc.downloads?.find((x) => x.id === app);
+          const pc = await localGames(), has = pc.games.find((x) => x.id === app) ?? pc.games.find((x) => x.release === g.id), dl = pc.downloads?.find((x) => x.id === app);
           const now = JSON.stringify([!!has, dl?.done, dl?.paused, !!dl && Math.floor(Date.now() / 4000)]);
-          if (!pc.steam || now === last || !box.isConnected) return;
+          if ((!pc.steam && !has) || now === last || !box.isConnected) return;
           last = now;
-          box.innerHTML = has ? html`<button class="btn" data-launch="${app}">شغّلها</button>` : dl ? html`<b>تتنزّل الحين</b>${bar(dl)}` : html`<button class="btn" id="get">نزّلها على جهازك</button><p class="small muted" style="margin-top:8px">يبدأ التنزيل إذا اللعبة في حسابك في Steam أو مجانية. غير كذا، خذها من المتجر أول.</p>`;
+          box.innerHTML = has ? html`<button class="btn" data-launch="${has.id}">شغّلها</button>` : dl ? html`<b>تتنزّل الحين</b>${bar(dl)}` : html`<button class="btn" id="get">${g.free ? 'ثبّتها مجانًا' : 'نزّلها على جهازك'}</button><p class="small muted" style="margin-top:8px">${g.free ? 'لعبة مجانية رسميًا، وتنزل من حسابك في Steam.' : 'يبدأ التنزيل إذا اللعبة في حسابك في Steam. غير كذا، خذها من المتجر أول.'}</p>`;
           wireLocal(box);
           const b = $('#get', box); if (b) b.onclick = () => act(b, () => installDialog(app, g.title, g.cover && img(g.cover, 'cover_big_2x')));
         };

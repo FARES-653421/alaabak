@@ -10,15 +10,19 @@ const own = (g) => ({ ...g, cover: `covers/${g.slug}.svg`, finalPrice: 0, playab
 const row = (title, href, list) => html`<section class="sec"><header><h2>${title}</h2>${href ? html`<a href="${href}">شف الكل</a>` : ''}</header>${list}</section>`;
 const button = (c) => c.download ? html`<a class="btn" href="${c.download}">نزّل البرنامج لويندوز</a>` : html`<p class="note">البرنامج ينزل هنا قريب.</p>`;
 
+const freeNow = async () => { const v = await get('catalog/version.json'); if (!v.free) return { games: [], gifts: [] }; const [f, all] = await Promise.all([get(`catalog/free.json?v=${v.free}`), get('data/index.json')]), by = new Map(all.map((g) => [g.id, g])); return { games: f.games.map((id) => by.get(id)).filter(Boolean).map((g) => ({ ...g, free: true })), gifts: f.gifts.filter((g) => g.until > Date.now() && /^https:\/\/store\.epicgames\.com\//.test(g.url)).map((g) => ({ ...g, cover: by.get(g.id)?.cover })) }; };
+const giftList = (l) => (l.length ? row('هدايا Epic الرسمية', null, html`<div class="gifts">${l.map((g) => html`<a class="gift" href="${g.url}" target="_blank" rel="noopener">${cover(g.cover && img(g.cover, 'cover_big'), g.title)}<span class="wtxt"><b dir="auto">${g.title}</b><span class="small muted">${g.from <= Date.now() ? `مجانية لين ${date(g.until)}` : `تصير مجانية ${date(g.from)}`}</span></span></a>`)}</div>`) : '');
+
 const pages = {
+  async free() { const f = await freeNow(); return html`<h1>ألعاب مجانية</h1><p class="lead">أصحابها ناشرينها مجانًا، فتنزّلها وتلعبها بدون ما تدفع. بعضها فيه مشتريات اختيارية داخل اللعبة.</p>${giftList(f.gifts)}${f.games.length ? row(`مجانية على طول (${f.games.length})`, null, grid(f.games)) : html`<p class="muted">القائمة تتجهّز، ارجع بعد شوي.</p>`}`; },
   async home() {
-    const [d, c] = await Promise.all([get('data/home.json'), get('data/config.json')]);
+    const [d, c, f] = await Promise.all([get('data/home.json'), get('data/config.json'), freeNow().catch(() => ({ games: [], gifts: [] }))]);
     return html`<section class="get-app"><div class="say"><h1>ألعابك كلها في برنامج واحد</h1>
-      <p>برنامج عربي مجاني لويندوز. يطلّع ألعاب Steam اللي على جهازك وفي حسابك، ويعرض كل لعبة كمبيوتر جديدة أول ما تنزل.</p>
+      <p>برنامج عربي مجاني لويندوز. يطلّع ألعاب Steam وGOG اللي على جهازك وفي حسابك، ويعرض كل لعبة كمبيوتر جديدة أول ما تنزل.</p>
       ${button(c)}
       <ul class="small"><li>شغّل ألعابك ونزّل اللي في حسابك بضغطة.</li><li>بدون تسجيل، وقائمة ألعابك تبقى على جهازك.</li><li>يحتاج ويندوز 10 أو أحدث، وبرنامج Steam لألعاب Steam.</li></ul></div>
       <div class="fan">${(d.spotlight.length >= 4 ? d.spotlight : d.fresh).slice(0, 4).map((g) => html`<a href="${paths.release(g.id)}" aria-label="${g.title}">${cover(img(g.cover, 'cover_big_2x'), g.title, true)}</a>`)}</div></section>
-      ${row('نزلت الحين', '#/new', grid(d.fresh))}${row('الناس تنتظرها', '#/soon', grid(d.soon))}
+      ${f.games.length ? row('مجانية', '#/free', grid(f.games.slice(0, 12))) : ''}${giftList(f.gifts)}${row('نزلت الحين', '#/new', grid(d.fresh))}${row('الناس تنتظرها', '#/soon', grid(d.soon))}
       ${row('العبها من المتصفح', null, html`<div class="grid">${d.own.map((g) => tape(own(g)))}</div>`)}
       <section class="sec steps stack"><h2>تثبيت البرنامج</h2><p>افتح الملف بعد التنزيل. ممكن يطلع لك تنبيه من ويندوز اسمه SmartScreen، لأن البرنامج جديد وما عليه توقيع رقمي مدفوع. كود البرنامج منشور وتقدر تراجعه، والقرار لك إذا تكمّل.</p></section>
       <p class="small muted" style="margin-top:32px">عدد الألعاب في القائمة: ${number(d.count)}. آخر تحديث: ${date(d.updated)}. الترجمة الآلية بنموذج OPUS-MT من جامعة هلسنكي (CC BY 4.0).</p>`;
@@ -54,7 +58,7 @@ const pages = {
     document.title = `${g.title} | ألعابك`;
     return { html: html`<div class="play"><h1>${g.title}</h1>${device('')}<p class="muted" style="text-align:center">${g.controls}</p></div>`, ready(root) { wirePad(root); load(root, { url: `games/${g.dir}/index.html`, title: g.title }); } };
   },
-  privacy: async () => html`<div class="steps stack"><h1>الخصوصية</h1><p>الموقع ما يطلب حساب وما يستخدم كوكيز ولا أدوات تتبّع.</p><p>البرنامج يقرأ قائمة ألعابك من ملفات Steam على جهازك، ويعرضها لك فقط. القائمة ما تنرسل لنا ولا لأي أحد.</p><p>يتصل البرنامج بهذا الموقع عشان يجيب الألعاب الجديدة والتحديثات، وبخدمة IGDB عشان الصور، وبمتجر Steam عشان مواصفات اللعبة اللي تفتحها، وبصفحة صاحب اللعبة في GitHub إذا نزّلت لعبة مجانية للمحاكي. مثل أي موقع، هذي الخدمات وGitHub اللي تستضيفنا تشوف عنوان الإنترنت (IP) وقت الاتصال.</p></div>`,
+  privacy: async () => html`<div class="steps stack"><h1>الخصوصية</h1><p>الموقع ما يطلب حساب وما يستخدم كوكيز ولا أدوات تتبّع.</p><p>البرنامج يقرأ قائمة ألعابك من ملفات Steam ومن ألعاب GOG المثبّتة على جهازك، ويعرضها لك فقط. القائمة ما تنرسل لنا ولا لأي أحد.</p><p>يتصل البرنامج بهذا الموقع عشان يجيب الألعاب الجديدة والتحديثات، وبخدمة IGDB عشان الصور، وبمتجر Steam عشان مواصفات اللعبة اللي تفتحها، وبصفحة صاحب اللعبة في GitHub إذا نزّلت لعبة مجانية للمحاكي. مثل أي موقع، هذي الخدمات وGitHub اللي تستضيفنا تشوف عنوان الإنترنت (IP) وقت الاتصال.</p></div>`,
 };
 let turn = 0;
 async function render() {
@@ -63,7 +67,7 @@ async function render() {
   for (const a of $('#nav').children) a.toggleAttribute('aria-current', a.getAttribute('href') === `#/${page}`);
   let out;
   try {
-    out = await (page === '' ? pages.home() : page === 'new' || page === 'soon' ? pages.list(page) : page === 's' ? pages.list('', q) : page === 'g' && /^\d+$/.test(arg) ? pages.game(Number(arg)) : page === 'play' ? pages.play(arg) : page === 'privacy' ? pages.privacy() : Promise.reject(new Error('404')));
+    out = await (page === '' ? pages.home() : page === 'free' ? pages.free() : page === 'new' || page === 'soon' ? pages.list(page) : page === 's' ? pages.list('', q) : page === 'g' && /^\d+$/.test(arg) ? pages.game(Number(arg)) : page === 'play' ? pages.play(arg) : page === 'privacy' ? pages.privacy() : Promise.reject(new Error('404')));
   } catch (e) { out = html`<div class="empty"><h1>${e.message === '404' ? 'الصفحة غير موجودة' : 'ما قدرنا نفتح الصفحة'}</h1><p class="muted">${e.message === '404' ? 'الرابط قديم أو مكتوب غلط.' : 'تأكد من اتصالك وحدّث الصفحة.'}</p><a class="btn" href="#/">ارجع للرئيسية</a></div>`; }
   if (mine !== turn) return;
   $('#main').innerHTML = out.html ?? out; out.ready?.($('#main')); scrollTo(0, 0);

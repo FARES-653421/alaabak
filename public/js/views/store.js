@@ -1,5 +1,6 @@
 import { spotlight } from './market.js';
-import { $, $$, localGames, localTile, wireLocal, release, retro, html, api, state, act, toast, go, refresh, price, tape, cover, stars, number, date, device, load, wirePad } from '../lib.js';
+import { giftRow } from './free.js';
+import { $, $$, localGames, wideTile, wireLocal, release, retro, html, api, state, act, toast, go, refresh, price, tape, cover, stars, number, date, device, load, wirePad } from '../lib.js';
 
 const section = (title, games, href) => games.length ? html`<section class="sec"><header><h2>${title}</h2>${href ? html`<a href="${href}">شف الكل</a>` : ''}</header><div class="grid">${games.map(tape)}</div></section>` : '';
 
@@ -7,7 +8,7 @@ export async function home() {
   const [d, pc] = await Promise.all([api('/home'), localGames()]), m = d.market, live = m.fresh.length > 0, f = live ? null : d.featured;
   const shelf = (title, games, href) => games.length ? html`<section class="sec"><header><h2>${title}</h2><a href="${href}">شف الكل</a></header><div class="grid">${games.map(release)}</div></section>` : '';
   return {
-    html: html`${!m.connected && state.user?.isAdmin && !state.desktop ? html`<p class="note" style="margin-bottom:20px">باقي خطوة عشان تنزل ألعاب السوق هنا تلقائيًا: <a href="/admin">اربط مصدر الألعاب من صفحة الإدارة</a>.</p>` : ''}${spotlight(m.spotlight)}${pc.games.length ? html`<section class="sec"><header><h2>ألعاب جهازك</h2><a href="/library">شف الكل</a></header><div class="grid">${pc.games.slice(0, 6).map((g) => localTile(g))}</div></section>` : ''}${shelf('نزلت الحين', m.fresh, '/releases?when=new')}${shelf('الناس تنتظرها', m.soon, '/releases?when=soon&sort=hype')}${f ? html`<section class="hero"><div class="say"><h1>جرّبها هنا، ولو عجبتك خذها معك</h1><p><b>${f.title}.</b> ${f.tagline}</p><a class="btn alt" href="/game/${f.slug}">صفحة اللعبة</a></div>
+    html: html`${!m.connected && state.user?.isAdmin && !state.desktop ? html`<p class="note" style="margin-bottom:20px">باقي خطوة عشان تنزل ألعاب السوق هنا تلقائيًا: <a href="/admin">اربط مصدر الألعاب من صفحة الإدارة</a>.</p>` : ''}${spotlight(m.spotlight, pc)}${pc.games.length ? html`<section class="sec"><header><h2>تابع اللعب</h2><a href="/library">افتح مكتبتك</a></header><div class="wide-row">${pc.games.slice(0, 4).map(wideTile)}</div></section>` : ''}${shelf('مجانية، نزّلها والعبها', m.free, '/free-games')}${giftRow(m.gifts)}${shelf('نزلت الحين', m.fresh, '/releases?when=new')}${shelf('الناس تنتظرها', m.soon, '/releases?when=soon&sort=hype')}${f ? html`<section class="hero"><div class="say"><h1>جرّبها هنا، ولو عجبتك خذها معك</h1><p><b>${f.title}.</b> ${f.tagline}</p><a class="btn alt" href="/game/${f.slug}">صفحة اللعبة</a></div>
       ${device(html`<button class="poster" aria-label="شغّل ${f.title}"><img src="${f.cover}" alt=""><span class="btn">شغّلها الحين</span></button>`)}</section>` : ''}
       ${section('العبها من المتصفح', d.browser, '/browse?only=browser')}${section('عليها خصم', d.sale, '/browse?only=sale')}${section('جديد المنصة', d.fresh, '/browse')}`,
     ready(root) {

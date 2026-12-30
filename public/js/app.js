@@ -1,28 +1,32 @@
-import { backdrop, $, $$, liveGames, bar, syncState, html, api, state, go, act, toast } from './lib.js';
+import { line, quickTile, wireLocal, localGames, backdrop, $, $$, liveGames, bar, syncState, html, api, state, go, act, toast } from './lib.js';
 import * as store from './views/store.js';
 import * as account from './views/account.js';
 import * as studio from './views/studio.js';
 import * as market from './views/market.js';
+import { free } from './views/free.js';
 import * as playstation from './views/playstation.js';
 import { downloads } from './views/downloads.js';
 backdrop();
 
 const routes = [
-  [/^\/$/, store.home, 'المتجر'], [/^\/browse$/, store.browse, 'كل الألعاب'], [/^\/releases$/, market.list, 'إصدارات السوق'], [/^\/release\/(\d+)$/, market.release], [/^\/playstation\/([123])$/, playstation.list], [/^\/playstation\/free$/, playstation.free, 'ألعاب مجانية للمحاكيات'], [/^\/playstation\/game\/(\d+)$/, playstation.game], [/^\/game\/([\w-]+)$/, store.game], [/^\/play\/([\w-]+)$/, store.play],
+  [/^\/$/, store.home, 'المتجر'], [/^\/browse$/, store.browse, 'كل الألعاب'], [/^\/free-games$/, free, 'المجانية'], [/^\/releases$/, market.list, 'إصدارات السوق'], [/^\/release\/(\d+)$/, market.release], [/^\/playstation\/([123])$/, playstation.list], [/^\/playstation\/free$/, playstation.free, 'ألعاب مجانية للمحاكيات'], [/^\/playstation\/game\/(\d+)$/, playstation.game], [/^\/game\/([\w-]+)$/, store.game], [/^\/play\/([\w-]+)$/, store.play],
   [/^\/login$/, account.login, 'دخول'], [/^\/register$/, account.register, 'حساب جديد'],
   [/^\/cart$/, account.cart, 'السلة', 1], [/^\/library$/, account.library, 'مكتبتك', 1], [/^\/downloads$/, downloads, 'التنزيلات', 1], [/^\/wishlist$/, account.wishlist, 'الأمنيات', 1],
   [/^\/developer$/, studio.home, 'لوحة المطور', 1], [/^\/developer\/new$/, studio.edit, 'لعبة جديدة', 1], [/^\/developer\/(\d+)$/, studio.edit, 'تعديل اللعبة', 1], [/^\/admin$/, studio.admin, 'الإدارة', 1],
 ];
 
-let dlBadge = '';
+let dlBadge = '', quick = [];
 export function header() {
   const u = state.user, here = location.pathname;
-  const link = (h, t, n) => html`<a href="${h}" ${here === h ? 'aria-current=page' : ''}>${t}${n ? html`<span class="count">${n}</span>` : ''}</a>`;
-  $('#top').innerHTML = html`<div class="top-in"><a class="logo" href="/">ألعابك</a>
-    <nav aria-label="الرئيسي">${link('/', 'المتجر')}${link('/releases', 'الجديد')}<a href="/playstation/3" ${here.startsWith('/playstation') ? 'aria-current=page' : ''}>بلايستيشن</a>${link('/library', 'مكتبتك')}${state.local ? html`<a href="/downloads" ${here === '/downloads' ? 'aria-current=page' : ''}>التنزيلات<span class="count" id="dlcount" ${dlBadge ? '' : 'hidden'}>${dlBadge}</span></a>` : ''}${link('/wishlist', 'الأمنيات')}${state.desktop ? '' : link('/cart', 'السلة', u?.cartCount)}</nav>
-    <form role="search"><input type="search" name="q" aria-label="ابحث عن لعبة" placeholder="ابحث عن لعبة" value="${here === '/browse' ? new URLSearchParams(location.search).get('q') ?? '' : ''}"></form>
-    <div class="end">${state.desktop ? '' : u ? html`<details class="menu"><summary class="who">${u.name}</summary><div><a href="/developer">${u.studio ? 'لوحة المطور' : 'انشر لعبتك'}</a>${u.isAdmin ? html`<a href="/admin">الإدارة</a>` : ''}<button data-logout>تسجيل الخروج</button></div></details>` : html`<a class="who" href="/login">دخول</a><a class="btn sm" href="/register">حساب جديد</a>`}</div></div>`;
-  $('#top form').onsubmit = (e) => { e.preventDefault(); go(`/browse?q=${encodeURIComponent(e.target.q.value.trim())}`); };
+  const link = (h, t, i, extra = '', on = here === h) => html`<a href="${h}" ${on ? 'aria-current=page' : ''}>${line(i)}<span>${t}</span>${extra}</a>`;
+  const old = $('#top nav')?.scrollTop ?? 0;
+  $('#top').innerHTML = html`<a class="logo" href="/">ألعابك</a>
+    <nav aria-label="الرئيسي">${link('/', 'الرئيسية', 'home')}${link('/free-games', 'المجانية', 'gift')}${link('/releases', 'الجديد', 'spark')}${link('/library', 'مكتبتك', 'shelf')}${state.local ? link('/downloads', 'التنزيلات', 'down', html`<span class="count" id="dlcount" ${dlBadge ? '' : 'hidden'}>${dlBadge}</span>`) : ''}${link('/wishlist', 'الأمنيات', 'heart')}${state.desktop ? '' : link('/cart', 'السلة', 'cart', u?.cartCount ? html`<span class="count">${u.cartCount}</span>` : '')}
+      <h2>أجهزة قديمة</h2>${[3, 2, 1].map((n) => link(`/playstation/${n}`, `بلايستيشن ${n}`, 'disc'))}${link('/playstation/free', 'مجانية للمحاكي', 'pad')}
+      <div id="quick">${quick.length ? html`<h2>تشغيل سريع</h2>${quick.map(quickTile)}` : ''}</div></nav>
+    ${state.desktop ? '' : html`<div class="end">${u ? html`<details class="menu"><summary class="who">${line('user')}<span>${u.name}</span></summary><div><a href="/developer">${u.studio ? 'لوحة المطور' : 'انشر لعبتك'}</a>${u.isAdmin ? html`<a href="/admin">الإدارة</a>` : ''}<button data-logout>تسجيل الخروج</button></div></details>` : html`<a class="btn sm" href="/login">دخول</a><a class="link" href="/register">حساب جديد</a>`}</div>`}`;
+  $('#top nav').scrollTop = old; wireLocal($('#quick'));
+  const q = $('#find').q; if (document.activeElement !== q) q.value = here === '/browse' ? new URLSearchParams(location.search).get('q') ?? '' : '';
   const out = $('[data-logout]');
   if (out) out.onclick = () => act(out, async () => { await api('/auth/logout', { method: 'POST' }); state.user = null; go('/'); toast('سجّلت خروجك.'); });
 }
@@ -75,4 +79,8 @@ addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); prompt = e;
 $('#install').onclick = async () => { await prompt?.prompt(); $('#install').hidden = true; };
 await syncState().catch((e) => toast(e.message, true));
 if (state.desktop) $('.foot nav').innerHTML = '<a href="/browse">ألعاب المتصفح</a>';
-render(); mini();
+$('#find').onsubmit = (e) => { e.preventDefault(); const v = e.target.q.value.trim(); if (v) go(`/browse?q=${encodeURIComponent(v)}`); };
+if (state.desktop) { $('#hot').hidden = false; addEventListener('keydown', (e) => { if (e.ctrlKey && e.code === 'KeyF') { e.preventDefault(); $('#find').q.select(); } }); }
+// آخر الألعاب اللي لعبتها، في القائمة الجانبية
+async function fillQuick() { const { games } = await localGames(); quick = games.filter((g) => g.lastPlayed).slice(0, 5); header(); }
+render(); mini(); if (state.local) fillQuick();

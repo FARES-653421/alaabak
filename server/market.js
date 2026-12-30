@@ -7,6 +7,7 @@ import { db, get, all, run, tx, normalize } from './db.js';
 import { needUser, needAdmin } from './auth.js';
 import { fail, text, rateLimit } from './http.js';
 import { pullArabic, withArabic } from './arabic.js';
+import { freeGamesRoutes, freeList, gifts, isFree, pullFree } from './freegames.js';
 import { SHELLS } from './catalog.js';
 import { config } from './config.js';
 
@@ -185,7 +186,7 @@ export function cleanRelease(r) {
 async function pullCatalog() {
   try {
     const load = async (f) => { const r = await fetch(`${config.catalogUrl}/${f}`, { signal: AbortSignal.timeout(120000) }); if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); };
-    const { parts, ar } = await load('version.json');
+    const { parts, ar, free } = await load('version.json');
     const have = JSON.parse(setting('catalog_parts') ?? '{}');
     let count = 0;
     for (const [k, hash] of Object.entries(parts ?? {})) {
@@ -195,6 +196,7 @@ async function pullCatalog() {
       count += list.length;
     }
     await pullArabic(load, ar).catch((e) => console.error('الأوصاف العربية:', e.message));
+    await pullFree(load, free).catch((e) => console.error('الألعاب المجانية:', e.message));
     store('igdb_last', Date.now()); store('igdb_error', '');
     return count;
   } catch (e) { store('igdb_error', 'ما قدرنا نحدّث قائمة الألعاب. نجرّب مرة ثانية بعد ساعة.'); throw e; }
@@ -206,15 +208,19 @@ export function schedule() {
 
 const card = (r) => ({
   id: r.id, title: r.title, studio: r.studio, genres: JSON.parse(r.genres), at: r.released_at, cover: r.cover, pc: !!r.pc, shot: JSON.parse(r.shots)[0] ?? null,
-  stores: JSON.parse(r.stores), shell: SHELLS[r.id % SHELLS.length],
+  stores: JSON.parse(r.stores), free: isFree(r.id), shell: SHELLS[r.id % SHELLS.length],
 });
 export const myReleases = (userId, kind) => all('SELECT r.* FROM my_releases m JOIN releases r ON r.id=m.release_id WHERE m.user_id=? AND m.kind=? ORDER BY m.added_at DESC', userId, kind).map(card);
 
 export function marketHome() {
   const now = Date.now();
+  const top = all(`SELECT * FROM releases WHERE (released_at BETWEEN ? AND ? OR pc=0) AND shots<>'[]' AND (stores<>'[]' OR pc=0) AND cover IS NOT NULL ORDER BY pc, hypes DESC, released_at DESC LIMIT 5`, now - 45 * DAY * 1000, now);
+  // لعبتين مجانية في الواجهة، تتبدّل كل يوم
+  const pool = freeList(24).filter((r) => r.shots !== '[]' && r.cover && !top.some((t) => t.id === r.id)), day = Math.floor(now / 86400000), pick = pool.length > 1 ? [pool[(day * 2) % pool.length], pool[(day * 2 + 1) % pool.length]] : pool;
   return {
     connected: connected(),
-    spotlight: all(`SELECT * FROM releases WHERE (released_at BETWEEN ? AND ? OR pc=0) AND shots<>'[]' AND (stores<>'[]' OR pc=0) AND cover IS NOT NULL ORDER BY pc, hypes DESC, released_at DESC LIMIT 5`, now - 45 * DAY * 1000, now).map((r) => withArabic({ ...card(r), summary: r.summary })),
+    spotlight: [...top.slice(0, 5 - pick.length), ...pick].map((r) => withArabic({ ...card(r), summary: r.summary })),
+    free: freeList(12).map(card), gifts: gifts(),
     fresh: all('SELECT * FROM releases WHERE released_at<=? AND cover IS NOT NULL ORDER BY released_at DESC, hypes DESC LIMIT 12', now).map(card),
     soon: all('SELECT * FROM releases WHERE released_at>? AND cover IS NOT NULL ORDER BY hypes DESC, released_at LIMIT 6', now).map(card),
   };
@@ -240,6 +246,7 @@ marketRoutes.get('/releases', (req, res, next) => (req.query.q ? searchLimit(req
   const rows = all(`SELECT * FROM releases WHERE ${w} ORDER BY ${order} LIMIT ${SIZE + 1} OFFSET ${page * SIZE}`, ...args, ...(relevance && !sort ? rank : []));
   res.json({ connected: connected(), storeNames: STORES.map(([n]) => n), total: get(`SELECT count(*) n FROM releases WHERE ${w}`, ...args).n, more: rows.length > SIZE, games: rows.slice(0, SIZE).map(card) });
 });
+marketRoutes.use(freeGamesRoutes(card));
 const find = (req) => get('SELECT * FROM releases WHERE id=?', Number(req.params.id) || 0) ?? fail(404, 'ما لقينا هذي اللعبة.');
 marketRoutes.get('/releases/:id', (req, res) => {
   const r = find(req);

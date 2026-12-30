@@ -49,7 +49,13 @@ else {
   try { await open(); } catch (e) { dialog.showErrorBox('ألعابك', `ما قدر البرنامج يشتغل. أعد تشغيل الجهاز وجرّب مرة ثانية.\n\n${e.message}`); app.quit(); }
   if (app.isPackaged && settings.catalogUrl) {
     const { default: updater } = await import('electron-updater');
-    updater.autoUpdater.checkForUpdatesAndNotify({ title: 'تحديث جديد لألعابك', body: 'يتثبّت لحاله أول ما تقفل البرنامج.' }).catch(() => {});
+const up = updater.autoUpdater, look = () => up.checkForUpdates().catch(() => {});
+    // التحديث يخلص تنزيله وصاحب البرنامج فاتحه، فنسأله بدل ما يحتار ليش ما تغيّر شيء
+    up.once('update-downloaded', async (i) => {
+      const { response } = await dialog.showMessageBox(...(win ? [win] : []), { type: 'info', title: 'ألعابك', message: `النسخة ${i.version} جاهزة`, detail: 'تتثبّت خلال ثواني، والبرنامج يرجع يفتح لحاله.', buttons: ['ثبّتها الحين', 'بعدين'], defaultId: 0, cancelId: 1, noLink: true });
+      if (response === 0) up.quitAndInstall(true, true);
+    });
+    look(); setInterval(look, 3 * 3600000).unref();
   }
   });
 }

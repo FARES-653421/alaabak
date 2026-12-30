@@ -30,6 +30,8 @@ jobs:
           Write-Host "market $($r.total) ps $($s.counts | ConvertTo-Json -Compress) free $($f.games.Count) userWithoutKey $($me.user)"
           $q = Invoke-RestMethod "$u/api/specs/1245620"; Write-Host "specs $($q.min.Count) $($q.min[2] -join ': ')"
           if ($q.min.Count -lt 4) { throw 'المواصفات ما وصلت' }
+          $w = Invoke-RestMethod "$u/api/free"; Write-Host "free $($w.games.Count): $(($w.games | Select-Object -First 8).title -join ', ') | gifts: $($w.gifts.title -join ', ')"
+          if ($w.games.Count -lt 5) { throw 'الألعاب المجانية ما وصلت' }
           $n = 0; foreach ($g in ($r.releases + $r.games | Where-Object { $_ })) { $d = Invoke-RestMethod "$u/api/releases/$($g.id)"; $d = if ($d.game) { $d.game } elseif ($d.release) { $d.release } else { $d }; if ($d.ar) { if (!$n) { Write-Host "arabic $($d.title): $($d.ar)" }; $n++ } }; Write-Host "arabic $n"
           if (!$n) { throw 'الوصف العربي ما وصل' }
           if ($me.user) { throw 'ينفتح بدون مفتاح النافذة' }
